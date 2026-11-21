@@ -1,0 +1,36 @@
+{
+  "id": "transition/whip",
+  "name": "Whip Pan",
+  "category": "transition",
+  "version": 1,
+  "summary": "Both clips travel in the same direction and smear with a directional blur, as if the camera was thrown sideways. The incoming clip enters from the opposite edge as the outgoing one leaves.",
+  "tags": ["motion", "blur", "fast"],
+  "mood": ["energetic", "kinetic"],
+  "duration": { "default": 420, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "direction",
+      "label": "Direction",
+      "type": "enum",
+      "default": "left",
+      "options": ["left", "right", "up", "down"],
+      "description": "Direction the picture moves. The incoming clip comes from the opposite side."
+    },
+    {
+      "key": "blur",
+      "label": "Blur",
+      "type": "number",
+      "default": 12,
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "description": "Peak motion blur in canvas pixels."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "whip",
+    "easing": "cubic-in-out"
+  },
+  "notes": "Blur is applied with the canvas filter property. Where a browser ignores filter, the transition still moves, only without the smear."
+}

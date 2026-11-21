@@ -1,0 +1,64 @@
+{
+  "id": "sfx/riser",
+  "name": "Riser",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A stack of detuned saws climbing from one frequency to another over a growing noise bed, with the level rising until the sound is cut dead at the end.",
+  "tags": ["build", "tension", "sweep"],
+  "mood": ["tense", "anticipating"],
+  "duration": { "default": 3000, "min": 300, "max": 10000, "unit": "ms" },
+  "params": [
+    {
+      "key": "from",
+      "label": "From",
+      "type": "number",
+      "default": 180,
+      "min": 40,
+      "max": 900,
+      "step": 1,
+      "description": "Starting frequency in Hz."
+    },
+    {
+      "key": "to",
+      "label": "To",
+      "type": "number",
+      "default": 900,
+      "min": 200,
+      "max": 4000,
+      "step": 1,
+      "description": "Ending frequency in Hz. Keep it under 2000 for a warm build."
+    },
+    {
+      "key": "curve",
+      "label": "Curve",
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "0 climbs linearly, 1 holds low and rushes at the end."
+    },
+    {
+      "key": "length",
+      "label": "Length",
+      "type": "number",
+      "default": 3000,
+      "min": 300,
+      "max": 10000,
+      "step": 10,
+      "description": "Synthesis length in ms. The player stretches this to the clip duration when the timeline does not set it."
+    }
+  ],
+  "implementation": {
+    "module": "js/audio/sfx.js",
+    "preset": "riser",
+    "stretchToClip": true
+  },
+  "synthesis": [
+    { "node": "oscillator", "type": "sawtooth", "count": 3, "detune": "-9, 0, +9 cents", "frequency": "from to to over the full length" },
+    { "node": "noise", "shape": "white", "filter": "bandpass tracking the sweep, q 1.4", "gain": "0 to 0.35" },
+    { "node": "gain", "envelope": "0.02 to 1, exponential, cut to 0 in the last 30 ms" },
+    { "node": "lowpass", "frequency": "300 Hz to 6 kHz over the length", "note": "Opens the top as it rises." }
+  ],
+  "notes": "The hard cut at the end is deliberate: pair it with a hit on the following frame. A volume keyframe list on the clip shapes the build further."
+}

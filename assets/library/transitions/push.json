@@ -1,0 +1,26 @@
+{
+  "id": "transition/push",
+  "name": "Push",
+  "category": "transition",
+  "version": 1,
+  "summary": "The outgoing frame is shoved out of the canvas by the incoming one, with no blur and no fade. A clean, hard cut with travel.",
+  "tags": ["motion", "directional", "clean"],
+  "mood": ["assertive", "graphic"],
+  "duration": { "default": 450, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "direction",
+      "label": "Direction",
+      "type": "enum",
+      "default": "left",
+      "options": ["left", "right", "up", "down"],
+      "description": "Direction both frames travel. The incoming frame enters from the opposite edge."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "push",
+    "easing": "cubic-in-out"
+  },
+  "notes": "Unlike Whip Pan there is no blur, so text stays readable throughout. Pair it with a click or whoosh."
+}

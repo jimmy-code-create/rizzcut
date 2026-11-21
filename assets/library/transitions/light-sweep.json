@@ -1,0 +1,48 @@
+{
+  "id": "transition/light-sweep",
+  "name": "Light Sweep",
+  "category": "transition",
+  "version": 1,
+  "summary": "A warm diagonal band of light travels across a cross-dissolve, lifting the incoming clip into view. Built from a canvas gradient, not footage.",
+  "tags": ["light", "dissolve", "warm"],
+  "mood": ["premium", "hopeful"],
+  "duration": { "default": 700, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "angle",
+      "label": "Angle",
+      "type": "number",
+      "default": 24,
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "description": "Rotation of the light band in degrees."
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "type": "number",
+      "default": 0.34,
+      "min": 0.05,
+      "max": 0.8,
+      "step": 0.01,
+      "description": "Band width as a fraction of canvas width."
+    },
+    {
+      "key": "intensity",
+      "label": "Intensity",
+      "type": "number",
+      "default": 0.85,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Peak brightness at the middle of the transition."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "light-sweep",
+    "easing": "cubic-in-out"
+  },
+  "notes": "The band is drawn with screen compositing so it brightens the picture instead of painting over it. Intensity 0 leaves a clean cross-dissolve."
+}

@@ -1,0 +1,737 @@
+/**
+ * Editor boot and wiring. The document owns the JSON, the renderer draws it,
+ * the transport owns time, and the panels only read and ask. Everything else in
+ * this file is the glue between those four and the chrome.
+ */
+
+import { AudioEngine } from './audio/engine.js';
+import { downloadBlob, exportProject } from './export/mediarecorder.js';
+import { createRenderer } from './render/renderer.js';
+import { createDocument } from './project/doc.js';
+import { loadLibrary } from './timeline/library.js';
+import { createInspector } from './ui/inspector.js';
+import { createMediaPanel } from './ui/media-panel.js';
+import { createProjectDialog } from './ui/project-dialog.js';
+import { createShell } from './ui/shell.js';
+import { createTimelineView } from './ui/timeline.js';
+import { createTransport } from './ui/transport.js';
+import { icon, mountIcons } from './ui/icons.js';
+
+const EXAMPLES = {
+  promo: 'examples/01-promo-16x9.json',
+  reel: 'examples/02-reel-9x16.json',
+  pack: 'examples/03-motion-pack.json',
+};
+
+const els = {
+  preview: document.getElementById('preview'),
+  stage: document.getElementById('stage'),
+  canvasWrap: document.querySelector('.monitor__canvas-wrap'),
+  guides: document.getElementById('guides'),
+  timecode: document.getElementById('timecode'),
+  durationLabel: document.getElementById('duration-label'),
+  monitorFps: document.getElementById('monitor-fps'),
+  viewScale: document.getElementById('view-scale'),
+  play: document.getElementById('play'),
+  restart: document.getElementById('restart'),
+  prevFrame: document.getElementById('prev-frame'),
+  nextFrame: document.getElementById('next-frame'),
+  goEnd: document.getElementById('go-end'),
+  scrub: document.getElementById('scrub'),
+  viewSafe: document.getElementById('view-safe'),
+  exportButton: document.getElementById('export'),
+  exportLabel: document.getElementById('export-label'),
+  undo: document.getElementById('undo'),
+  redo: document.getElementById('redo'),
+  mediaBody: document.getElementById('media-body'),
+  inspectorBody: document.getElementById('inspector-body'),
+  timeline: document.getElementById('timeline'),
+  tlMeta: document.getElementById('tl-meta'),
+  tlZoom: document.getElementById('tl-zoom'),
+  tlZoomLabel: document.getElementById('tl-zoom-label'),
+  tlSnap: document.getElementById('tl-snap'),
+  snapRail: document.getElementById('snap-rail'),
+  tabProject: document.getElementById('tab-project'),
+  tabLibrary: document.getElementById('tab-library'),
+  projectDialog: document.getElementById('project-dialog'),
+  fileInput: document.getElementById('file-input'),
+  stageEl: document.getElementById('stage'),
+};
+
+const state = {
+  library: null,
+  doc: null,
+  shell: null,
+  media: null,
+  dialog: null,
+  renderer: null,
+  transport: null,
+  timeline: null,
+  audio: new AudioEngine(),
+  lastModel: null,
+  time: 0,
+  playing: false,
+  exporting: false,
+  pxPerSecond: window.innerWidth < 720 ? 50 : 90,
+  snap: true,
+  guides: false,
+  posterPending: false,
+  posterTime: null,
+};
+
+/* -------------------------------------------------------------------------- */
+/* formatting                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function formatTime(ms) {
+  const total = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(total / 60000);
+  const seconds = Math.floor((total % 60000) / 1000);
+  const millis = total % 1000;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
+function setStatus(message, tone = 'idle') {
+  state.shell?.setStatus(message, tone);
+}
+
+/* -------------------------------------------------------------------------- */
+/* monitor                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function paintFrame(time, playing) {
+  if (!state.renderer) return;
+  state.renderer.renderAt(Math.min(Math.max(0, time), state.renderer.model.duration), { playing });
+}
+
+function fitMonitor() {
+  const model = state.doc?.model;
+  if (!model || !els.stage) return;
+  const rect = els.stage.getBoundingClientRect();
+  if (rect.width < 40 || rect.height < 40) return;
+  const scale = Math.min((rect.width - 28) / model.width, (rect.height - 28) / model.height);
+  const safeScale = Math.max(0.04, scale);
+  els.canvasWrap.style.width = `${Math.round(model.width * safeScale)}px`;
+  els.canvasWrap.style.height = `${Math.round(model.height * safeScale)}px`;
+  els.viewScale.textContent = `${Math.round(safeScale * 100)}%`;
+}
+
+function updateClock() {
+  els.timecode.textContent = formatTime(state.time);
+  els.scrub.value = String(Math.round(state.time));
+  state.timeline?.setTime(state.time);
+  els.play.innerHTML = icon(state.playing ? 'pause' : 'play');
+  els.play.dataset.state = state.playing ? 'playing' : 'paused';
+  els.play.setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
+}
+
+/* -------------------------------------------------------------------------- */
+/* sync                                                                       */
+/* -------------------------------------------------------------------------- */
+
+function renderChrome(model) {
+  state.shell?.setDocument({
+    name: model.project.name,
+    aspect: model.aspect,
+    fps: model.fps,
+    dirty: state.doc.dirty,
+  });
+  els.monitorFps.textContent = `${model.fps} fps`;
+  els.durationLabel.textContent = `/ ${formatTime(model.duration)}`;
+  els.scrub.max = String(model.duration);
+  els.tlMeta.textContent = `${model.tracks.length} track${model.tracks.length === 1 ? '' : 's'} · ${state.doc.clipCount} clip${state.doc.clipCount === 1 ? '' : 's'}`;
+  els.undo.disabled = !state.doc.canUndo;
+  els.redo.disabled = !state.doc.canRedo;
+}
+
+function renderTimeline(model) {
+  if (!model) return;
+  const scrollLeft = els.timeline.querySelector('.tl__scroll')?.scrollLeft ?? 0;
+  state.timeline?.dispose();
+  state.timeline = createTimelineView({
+    root: els.timeline,
+    model,
+    selectionId: state.doc.selection?.clip.id ?? null,
+    time: state.time,
+    pxPerSecond: state.pxPerSecond,
+    snap: state.snap,
+    scrollLeft,
+    onSeek: seek,
+    onSelect: (clipId) => {
+      commitActiveField();
+      state.doc.selectClip(clipId);
+    },
+    onClipChange: (clipId, patch) => {
+      const result = state.doc.updateClip(clipId, patch);
+      setStatus(result.ok ? 'Clip timing changed' : result.message, result.ok ? 'ok' : 'error');
+      if (!result.ok) renderTimeline(state.doc.model);
+    },
+    onMute: (trackId) => {
+      const result = state.doc.setTrackMuted(trackId);
+      setStatus(result.ok ? 'Track mute toggled' : result.message, result.ok ? 'ok' : 'error');
+    },
+  });
+}
+
+function renderInspector() {
+  if (!state.doc?.model) return;
+  const selection = state.doc.selection;
+  createInspector({
+    root: els.inspectorBody,
+    project: state.doc.raw,
+    clip: selection?.clip ?? null,
+    track: selection?.track ?? null,
+    library: state.library,
+    doc: state.doc,
+    getTime: () => state.time,
+    onStatus: ({ tone, message }) => setStatus(message, tone),
+    onSave: saveProject,
+    onNewProject: openNewProject,
+  });
+}
+
+function renderAll() {
+  const model = state.doc?.model;
+  if (!model) return;
+
+  if (model !== state.lastModel) {
+    state.lastModel = model;
+    state.renderer?.dispose();
+    state.renderer = createRenderer(els.preview, model);
+    state.transport?.setDuration(model.duration);
+    state.time = Math.min(state.time, model.duration);
+    fitMonitor();
+
+    if (state.posterPending) {
+      state.posterPending = false;
+      // Open on a representative frame so entrance animations are not a blank canvas.
+      state.posterTime = Math.min(600, model.duration * 0.15);
+      state.time = state.posterTime;
+      state.transport.seek(state.posterTime);
+      paintFrame(state.posterTime, false);
+    } else {
+      paintFrame(state.time, false);
+    }
+
+    renderTimeline(model);
+  } else {
+    state.timeline?.setSelection(state.doc.selection?.clip.id ?? null);
+  }
+
+  renderChrome(model);
+  updateClock();
+  renderInspector();
+  state.media?.refresh({
+    project: state.doc.raw,
+    model,
+    selection: state.doc.selection,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* transport                                                                  */
+/* -------------------------------------------------------------------------- */
+
+function seek(ms) {
+  if (!state.doc?.model) return;
+  state.posterTime = null;
+  const wasPlaying = state.transport.playing;
+  const next = Math.min(Math.max(0, ms), state.doc.model.duration);
+  state.transport.seek(next);
+  if (wasPlaying) {
+    state.audio.stop();
+    state.audio.play(state.doc.model, next);
+  }
+}
+
+async function togglePlay() {
+  if (!state.doc?.model || !state.renderer || state.exporting) return;
+  const model = state.doc.model;
+
+  if (state.transport.playing) {
+    state.transport.pause();
+    state.audio.stop();
+    return;
+  }
+
+  const atPoster = state.posterTime !== null && Math.abs(state.time - state.posterTime) < 1;
+  const from = atPoster || state.time >= model.duration - 40 ? 0 : state.time;
+  state.posterTime = null;
+  state.transport.seek(from);
+
+  try {
+    await state.audio.ensure();
+    await state.audio.prepare(model);
+    state.audio.play(model, from);
+  } catch (error) {
+    setStatus(`Audio unavailable: ${error.message}`, 'warn');
+  }
+  state.transport.play();
+}
+
+function pause() {
+  state.transport?.pause();
+  state.audio.stop();
+}
+
+/* -------------------------------------------------------------------------- */
+/* editing actions                                                            */
+/* -------------------------------------------------------------------------- */
+
+function addText() {
+  if (!state.doc?.raw) return;
+  const result = state.doc.addTextClip(state.time);
+  setStatus(result.ok ? 'Title added at the playhead' : result.message, result.ok ? 'ok' : 'error');
+}
+
+function addSound() {
+  if (!state.doc?.raw) return;
+  const result = state.doc.addSoundClip('sfx/whoosh', state.time);
+  setStatus(result.ok ? 'Whoosh added at the playhead' : result.message, result.ok ? 'ok' : 'error');
+}
+
+function splitSelection() {
+  const selection = state.doc?.selection;
+  if (!selection) {
+    setStatus('Select a clip to split', 'warn');
+    return;
+  }
+  const result = state.doc.splitClip(selection.clip.id, state.time);
+  setStatus(result.ok ? 'Clip split at the playhead' : result.message, result.ok ? 'ok' : 'error');
+}
+
+function duplicateSelection() {
+  const selection = state.doc?.selection;
+  if (!selection) {
+    setStatus('Select a clip to duplicate', 'warn');
+    return;
+  }
+  const result = state.doc.duplicateClip(selection.clip.id);
+  setStatus(result.ok ? 'Clip duplicated' : result.message, result.ok ? 'ok' : 'error');
+}
+
+function deleteSelection() {
+  const selection = state.doc?.selection;
+  if (!selection) {
+    setStatus('Select a clip to delete', 'warn');
+    return;
+  }
+  const result = state.doc.deleteClip(selection.clip.id);
+  setStatus(result.ok ? 'Clip deleted' : result.message, result.ok ? 'ok' : 'error');
+}
+
+function handleTool(tool) {
+  if (tool === 'text') {
+    addText();
+  } else if (tool === 'razor') {
+    splitSelection();
+  } else {
+    setStatus('Selection tool', 'idle');
+  }
+}
+
+function toggleGuides() {
+  state.guides = !state.guides;
+  els.guides.hidden = !state.guides;
+  els.viewSafe.classList.toggle('is-active', state.guides);
+  setStatus(state.guides ? 'Safe guides on' : 'Safe guides off', 'idle');
+}
+
+function syncZoomControl() {
+  els.tlZoom.value = String(state.pxPerSecond);
+  els.tlZoomLabel.textContent = `${state.pxPerSecond} px/s`;
+}
+
+function setZoom(value) {
+  const next = Math.min(240, Math.max(20, Math.round(value / 10) * 10));
+  state.pxPerSecond = next;
+  els.tlZoom.value = String(next);
+  els.tlZoomLabel.textContent = `${next} px/s`;
+  if (state.doc?.model) renderTimeline(state.doc.model);
+}
+
+function toggleSnap() {
+  state.snap = !state.snap;
+  els.tlSnap.classList.toggle('is-active', state.snap);
+  els.snapRail.classList.toggle('is-active', state.snap);
+  setStatus(state.snap ? 'Snapping on' : 'Snapping off', 'idle');
+  if (state.doc?.model) renderTimeline(state.doc.model);
+}
+
+function applyAsset(assetId) {
+  const asset = state.library.byId.get(assetId);
+  if (!asset) return;
+  const selection = state.doc.selection;
+
+  if (asset.category === 'text-animation') {
+    if (!selection || selection.clip.type !== 'text') {
+      setStatus('Select a text clip before applying an animation', 'warn');
+      return;
+    }
+    const result = state.doc.setAnimation(selection.clip.id, 'animateIn', assetId, asset.indexEntry?.duration?.default);
+    setStatus(result.ok ? `“${asset.name}” applied` : result.message, result.ok ? 'ok' : 'error');
+    return;
+  }
+
+  if (asset.category === 'transition') {
+    if (!selection || selection.clip.type === 'audio') {
+      setStatus('Select a text or media clip before applying a transition', 'warn');
+      return;
+    }
+    const result = state.doc.setAnimation(selection.clip.id, 'transitionIn', assetId, asset.indexEntry?.duration?.default);
+    setStatus(result.ok ? `“${asset.name}” applied` : result.message, result.ok ? 'ok' : 'error');
+    return;
+  }
+
+  const result = state.doc.addSoundClip(assetId, state.time);
+  setStatus(result.ok ? `“${asset.name}” added at the playhead` : result.message, result.ok ? 'ok' : 'error');
+}
+
+/* -------------------------------------------------------------------------- */
+/* project files                                                              */
+/* -------------------------------------------------------------------------- */
+
+function markPoster() {
+  state.posterPending = true;
+  state.posterTime = null;
+  state.time = 0;
+  state.transport.seek(0);
+}
+
+async function loadProject(json, label, { markSaved = true } = {}) {
+  if (!state.doc) return false;
+  pause();
+  markPoster();
+  const result = state.doc.load(json, label, { markSaved });
+  if (!result.ok) {
+    state.posterPending = false;
+    const first = result.errors[0];
+    setStatus(`Not loaded — ${first ? `${first.path || 'project'}: ${first.message}` : 'invalid project'}`, 'error');
+    return false;
+  }
+  setStatus(`Loaded ${label}`, 'ok');
+  return true;
+}
+
+async function loadExample(key) {
+  const file = EXAMPLES[key];
+  if (!file) return;
+  setStatus(`Loading ${file}…`, 'busy');
+  try {
+    const response = await fetch(file);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    await loadProject(await response.json(), file, { markSaved: true });
+  } catch (error) {
+    setStatus(`Could not load ${file}: ${error.message}`, 'error');
+  }
+}
+
+function saveProject() {
+  if (!state.doc?.raw) return;
+  const raw = state.doc.raw;
+  const blob = new Blob([JSON.stringify(raw, null, 2)], { type: 'application/json' });
+  downloadBlob(blob, `${raw.id}.json`);
+  state.doc.markSaved();
+  setStatus(`Saved ${raw.id}.json`, 'ok');
+}
+
+function openProject() {
+  els.fileInput.click();
+}
+
+function openNewProject() {
+  pause();
+  state.dialog?.open();
+}
+
+/* -------------------------------------------------------------------------- */
+/* export                                                                     */
+/* -------------------------------------------------------------------------- */
+
+async function handleExport() {
+  const model = state.doc?.model;
+  if (!model || !state.renderer || state.exporting) return;
+
+  pause();
+  state.exporting = true;
+  els.exportButton.disabled = true;
+  els.exportLabel.textContent = '0%';
+  setStatus('Preparing export…', 'busy');
+
+  try {
+    const { blob, extension, mimeType } = await exportProject({
+      canvas: els.preview,
+      model,
+      renderer: state.renderer,
+      audio: state.audio,
+      onPhase: (text) => setStatus(text, 'busy'),
+      onProgress: (progress) => {
+        const percent = Math.round(progress * 100);
+        els.exportLabel.textContent = `${percent}%`;
+        setStatus(`Recording ${percent}%`, 'busy');
+      },
+    });
+
+    const filename = `${model.project.id}.${extension}`;
+    downloadBlob(blob, filename);
+    setStatus(`Exported ${filename} · ${(blob.size / 1e6).toFixed(1)} MB · ${mimeType}`, 'ok');
+  } catch (error) {
+    setStatus(`Export failed: ${error.message}`, 'error');
+  } finally {
+    state.exporting = false;
+    els.exportButton.disabled = false;
+    els.exportLabel.textContent = 'Export';
+    paintFrame(state.time, false);
+    updateClock();
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* actions                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const actions = {
+  'new-project': openNewProject,
+  'open-project': openProject,
+  'save-project': saveProject,
+  'example-promo': () => loadExample('promo'),
+  'example-reel': () => loadExample('reel'),
+  'example-pack': () => loadExample('pack'),
+  export: handleExport,
+  undo: () => {
+    if (state.doc?.undo()) setStatus('Undo', 'ok');
+  },
+  redo: () => {
+    if (state.doc?.redo()) setStatus('Redo', 'ok');
+  },
+  'add-text': addText,
+  'add-sound': addSound,
+  split: splitSelection,
+  duplicate: duplicateSelection,
+  delete: deleteSelection,
+  'toggle-media': () => state.shell?.toggleMedia(),
+  'toggle-inspector': () => state.shell?.toggleInspector(),
+  'toggle-guides': toggleGuides,
+  'fit-monitor': fitMonitor,
+  'zoom-in': () => setZoom(state.pxPerSecond + 20),
+  'zoom-out': () => setZoom(state.pxPerSecond - 20),
+  'toggle-snap': toggleSnap,
+  shortcuts: () => state.shell?.openShortcuts(),
+  'test-page': () => window.open('test.html', '_blank', 'noopener'),
+  'format-docs': () => window.open('docs/TIMELINE.md', '_blank', 'noopener'),
+  roadmap: () => window.open('docs/ROADMAP.md', '_blank', 'noopener'),
+};
+
+/* -------------------------------------------------------------------------- */
+/* input                                                                      */
+/* -------------------------------------------------------------------------- */
+
+function isTyping(target) {
+  return target instanceof HTMLInputElement
+    || target instanceof HTMLTextAreaElement
+    || target instanceof HTMLSelectElement
+    || target?.isContentEditable;
+}
+
+/** Flush a focused property field before changing selection, so typing is not lost. */
+function commitActiveField() {
+  const active = document.activeElement;
+  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) {
+    active.blur();
+  }
+}
+
+function bindKeyboard() {
+  document.addEventListener('keydown', (event) => {
+    if (els.projectDialog && !els.projectDialog.hidden) return;
+    if (!state.doc?.model) return;
+
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+
+    // File and history shortcuts work even while an inspector field has focus.
+    if (mod) {
+      if (key === 'n') {
+        event.preventDefault();
+        openNewProject();
+      } else if (key === 'o') {
+        event.preventDefault();
+        openProject();
+      } else if (key === 's') {
+        event.preventDefault();
+        saveProject();
+      } else if (key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) actions.redo();
+        else actions.undo();
+      } else if (key === 'y') {
+        event.preventDefault();
+        actions.redo();
+      } else if (key === 'd') {
+        event.preventDefault();
+        duplicateSelection();
+      }
+      return;
+    }
+
+    if (isTyping(event.target)) return;
+
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (state.doc.selection) {
+        event.preventDefault();
+        deleteSelection();
+      }
+    } else if (event.code === 'Space') {
+      event.preventDefault();
+      togglePlay();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      seek(state.time - (event.shiftKey ? 1000 : 100));
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      seek(state.time + (event.shiftKey ? 1000 : 100));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      seek(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      seek(state.doc.model.duration);
+    } else if (key === 'v') {
+      state.shell?.setTool('select');
+      setStatus('Selection tool', 'idle');
+    } else if (key === 't') {
+      addText();
+    } else if (key === 's') {
+      addSound();
+    } else if (key === 'c') {
+      splitSelection();
+    } else if (key === 'g') {
+      toggleGuides();
+    } else if (key === 'm') {
+      state.shell?.toggleMedia();
+    } else if (key === 'i') {
+      state.shell?.toggleInspector();
+    } else if (event.key === 'Escape') {
+      state.doc.selectClip(null);
+    }
+  });
+}
+
+function bindChrome() {
+  els.play.addEventListener('click', togglePlay);
+  els.restart.addEventListener('click', () => seek(0));
+  els.goEnd.addEventListener('click', () => seek(state.doc?.model?.duration ?? 0));
+  els.prevFrame.addEventListener('click', () => seek(state.time - 1000 / (state.doc?.model?.fps ?? 30)));
+  els.nextFrame.addEventListener('click', () => seek(state.time + 1000 / (state.doc?.model?.fps ?? 30)));
+  els.scrub.addEventListener('input', () => seek(Number(els.scrub.value)));
+
+  els.tlZoom.addEventListener('input', () => setZoom(Number(els.tlZoom.value)));
+
+  for (const tab of [els.tabProject, els.tabLibrary]) {
+    tab.addEventListener('click', () => {
+      const next = tab === els.tabLibrary ? 'library' : 'project';
+      els.tabProject.classList.toggle('is-active', next === 'project');
+      els.tabLibrary.classList.toggle('is-active', next === 'library');
+      els.tabProject.setAttribute('aria-selected', String(next === 'project'));
+      els.tabLibrary.setAttribute('aria-selected', String(next === 'library'));
+      state.media?.setTab(next);
+    });
+  }
+
+  els.fileInput.addEventListener('change', async () => {
+    const file = els.fileInput.files?.[0];
+    if (!file) return;
+    try {
+      const json = JSON.parse(await file.text());
+      await loadProject(json, file.name, { markSaved: true });
+    } catch (error) {
+      setStatus(`Not valid JSON: ${error.message}`, 'error');
+    }
+    els.fileInput.value = '';
+  });
+
+  const observer = new ResizeObserver(() => fitMonitor());
+  observer.observe(els.stageEl);
+
+  window.addEventListener('beforeunload', () => state.audio.dispose());
+}
+
+/* -------------------------------------------------------------------------- */
+/* boot                                                                       */
+/* -------------------------------------------------------------------------- */
+
+async function boot() {
+  mountIcons();
+  bindChrome();
+  bindKeyboard();
+
+  state.transport = createTransport({
+    duration: 10000,
+    onTick: (time, playing) => {
+      state.time = time;
+      state.playing = playing;
+      paintFrame(time, playing);
+      updateClock();
+    },
+    onEnded: () => {
+      state.audio.stop();
+      state.playing = false;
+      updateClock();
+    },
+  });
+
+  setStatus('Loading library…', 'busy');
+
+  try {
+    state.library = await loadLibrary();
+  } catch (error) {
+    setStatus(`Library failed to load: ${error.message}`, 'error');
+    return;
+  }
+
+  state.doc = createDocument({ catalog: state.library.catalog, library: state.library });
+
+  state.shell = createShell({
+    actions,
+    onTool: handleTool,
+    getState: () => ({
+      canUndo: state.doc.canUndo,
+      canRedo: state.doc.canRedo,
+      hasSelection: Boolean(state.doc.selection),
+    }),
+  });
+
+  state.media = createMediaPanel({
+    root: els.mediaBody,
+    library: state.library,
+    onSelectClip: (clipId) => {
+      commitActiveField();
+      state.doc.selectClip(clipId);
+      // On narrow screens the bin covers the monitor; picking a clip should
+      // reveal the edit, not leave the drawer sitting over it.
+      if (window.matchMedia('(max-width: 980px)').matches) state.shell?.closeDrawers();
+    },
+    onSeek: seek,
+    onApplyAsset: applyAsset,
+    onAddText: addText,
+  });
+
+  state.dialog = createProjectDialog({
+    root: els.projectDialog,
+    library: state.library,
+    onCreate: async (project) => {
+      const created = await loadProject(project, `${project.id}.json`, { markSaved: false });
+      setStatus(
+        created ? `Created “${project.name}”` : 'The new project could not be loaded',
+        created ? 'ok' : 'error',
+      );
+    },
+  });
+
+  state.doc.subscribe(renderAll);
+  syncZoomControl();
+
+  await loadExample('promo');
+}
+
+boot();

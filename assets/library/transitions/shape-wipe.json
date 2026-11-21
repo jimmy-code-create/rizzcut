@@ -1,0 +1,44 @@
+{
+  "id": "transition/shape-wipe",
+  "name": "Shape Wipe",
+  "category": "transition",
+  "version": 1,
+  "summary": "A geometric mask grows from one edge and uncovers the incoming clip. Circle and diamond grow from a point, bars grow as a set of columns with a small stagger.",
+  "tags": ["mask", "geometric", "wipe"],
+  "mood": ["graphic", "playful"],
+  "duration": { "default": 500, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "shape",
+      "label": "Shape",
+      "type": "enum",
+      "default": "circle",
+      "options": ["circle", "diamond", "bars"],
+      "description": "Mask that opens up the incoming clip."
+    },
+    {
+      "key": "direction",
+      "label": "Origin",
+      "type": "enum",
+      "default": "left",
+      "options": ["left", "right", "up", "down"],
+      "description": "Edge the mask starts from. For bars it is the growth axis."
+    },
+    {
+      "key": "bars",
+      "label": "Bar count",
+      "type": "number",
+      "default": 6,
+      "min": 2,
+      "max": 20,
+      "step": 1,
+      "description": "Number of columns when shape is bars."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "shape-wipe",
+    "easing": "cubic-in-out"
+  },
+  "notes": "The mask is a real canvas clip path, so the incoming clip keeps its own animation and opacity inside it."
+}

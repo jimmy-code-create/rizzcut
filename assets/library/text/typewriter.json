@@ -1,0 +1,36 @@
+{
+  "id": "text/typewriter",
+  "name": "Typewriter",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "Characters appear one at a time at a fixed rate, with a block cursor that keeps blinking after the string is complete. Line wrapping is measured on the full string first, so lines never reflow while typing.",
+  "tags": ["entrance", "reveal", "cursor"],
+  "mood": ["dry", "technical"],
+  "duration": { "default": 1600, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "charsPerSecond",
+      "label": "Characters per second",
+      "type": "number",
+      "default": 24,
+      "min": 4,
+      "max": 120,
+      "step": 1,
+      "description": "Typing rate. A 40-character line at 24 needs about 1.7 s."
+    },
+    {
+      "key": "cursor",
+      "label": "Cursor",
+      "type": "boolean",
+      "default": true,
+      "description": "Draw a blinking block cursor after the last visible character."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "typewriter",
+    "animatedProperties": ["revealedCharacters", "cursor"],
+    "easing": "linear"
+  },
+  "notes": "If the window is too short for the string, the last characters stay hidden; raise duration or charsPerSecond instead of relying on truncation."
+}

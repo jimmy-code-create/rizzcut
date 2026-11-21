@@ -1,0 +1,29 @@
+{
+  "id": "text/focus-pull",
+  "name": "Focus Pull",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "The text arrives out of focus and sharpens while fading up, like a lens racking to a title. No scale or movement, just clarity.",
+  "tags": ["entrance", "blur", "focus"],
+  "mood": ["quiet", "cinematic"],
+  "duration": { "default": 700, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "blur",
+      "label": "Blur",
+      "type": "number",
+      "default": 16,
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "description": "Starting blur radius in canvas pixels. 0 turns the preset into a plain fade."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "focus-pull",
+    "animatedProperties": ["opacity", "blur"],
+    "easing": "cubic-out"
+  },
+  "notes": "Uses the canvas filter property. Browsers that ignore filter still get the fade, so the title never disappears."
+}

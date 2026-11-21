@@ -1,0 +1,39 @@
+{
+  "id": "text/word-cascade",
+  "name": "Word Cascade",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "Words drop into place one after another in reading order, each fading up as it lands. The effect is a sentence assembling itself instead of a whole block appearing at once.",
+  "tags": ["entrance", "stagger", "editorial"],
+  "mood": ["calm", "deliberate"],
+  "duration": { "default": 800, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "stagger",
+      "label": "Stagger",
+      "type": "number",
+      "default": 90,
+      "min": 20,
+      "max": 300,
+      "step": 5,
+      "description": "Delay between words in ms. The player squeezes this automatically when the animation is too short for the sentence."
+    },
+    {
+      "key": "distance",
+      "label": "Drop",
+      "type": "number",
+      "default": 0.08,
+      "min": 0.01,
+      "max": 0.3,
+      "step": 0.005,
+      "description": "How far each word rises, as a fraction of canvas height."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "word-cascade",
+    "animatedProperties": ["opacity", "y"],
+    "easing": "cubic-out"
+  },
+  "notes": "Word order is global across wrapped lines. On the way out the cascade reverses, so the last word leaves first."
+}

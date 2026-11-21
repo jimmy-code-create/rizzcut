@@ -1,0 +1,41 @@
+{
+  "id": "sfx/shutter",
+  "name": "Shutter",
+  "category": "sfx",
+  "version": 1,
+  "summary": "Two band-passed noise clicks a few frames apart over a short square thump. A camera shutter, a clapperboard, a mechanical cut.",
+  "tags": ["camera", "mechanical", "cut"],
+  "mood": ["crisp", "analog"],
+  "duration": { "default": 450, "min": 100, "max": 1000, "unit": "ms" },
+  "params": [
+    {
+      "key": "snap",
+      "label": "Snap",
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Level of the two noise clicks."
+    },
+    {
+      "key": "spacing",
+      "label": "Spacing",
+      "type": "number",
+      "default": 70,
+      "min": 30,
+      "max": 180,
+      "step": 1,
+      "description": "Milliseconds between the open and close clicks."
+    }
+  ],
+  "implementation": {
+    "module": "js/audio/sfx.js",
+    "preset": "shutter"
+  },
+  "synthesis": [
+    { "node": "noise", "shape": "white", "filter": "bandpass 1.6 kHz, q 0.9", "count": 2, "spacing": "spacing ms" },
+    { "node": "oscillator", "type": "square", "frequency": "320 Hz down to 180 Hz", "gain": 0.08 }
+  ],
+  "notes": "Spacing under 45 ms reads as one thick click; 100 ms or more reads as two distinct mechanical events."
+}

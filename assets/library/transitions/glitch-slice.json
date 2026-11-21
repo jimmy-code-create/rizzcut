@@ -1,0 +1,38 @@
+{
+  "id": "transition/glitch-slice",
+  "name": "Glitch Slice",
+  "category": "transition",
+  "version": 1,
+  "summary": "Horizontal bands of the incoming frame arrive out of order with red and cyan fringes, then snap into alignment. Deterministic: the same frame always glitches the same way.",
+  "tags": ["glitch", "bands", "digital"],
+  "mood": ["aggressive", "digital"],
+  "duration": { "default": 600, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "intensity",
+      "label": "Intensity",
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Amount of horizontal displacement and colour fringe."
+    },
+    {
+      "key": "slices",
+      "label": "Slices",
+      "type": "number",
+      "default": 12,
+      "min": 3,
+      "max": 30,
+      "step": 1,
+      "description": "Number of horizontal bands. More slices reads as finer digital noise."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "glitch-slice",
+    "easing": "cubic-in-out"
+  },
+  "notes": "Jitter comes from a hash of the slice index and time step, never Math.random, so export and scrub agree frame for frame."
+}

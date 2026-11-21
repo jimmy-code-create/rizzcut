@@ -1,0 +1,42 @@
+{
+  "id": "sfx/click",
+  "name": "Click",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A tiny high triangle blip plus a filtered noise tick. The sound of a UI switch, a slate or a hard cut landing.",
+  "tags": ["click", "tick", "accent"],
+  "mood": ["precise", "dry"],
+  "duration": { "default": 180, "min": 60, "max": 600, "unit": "ms" },
+  "params": [
+    {
+      "key": "pitch",
+      "label": "Pitch",
+      "type": "number",
+      "default": 1,
+      "min": 0.5,
+      "max": 2,
+      "step": 0.01,
+      "description": "Multiplier on the 2.4 kHz edge tone."
+    },
+    {
+      "key": "snap",
+      "label": "Snap",
+      "type": "number",
+      "default": 0.7,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Level of the noise tick. 0 leaves only the pitched blip."
+    }
+  ],
+  "implementation": {
+    "module": "js/audio/sfx.js",
+    "preset": "click"
+  },
+  "synthesis": [
+    { "node": "oscillator", "type": "triangle", "frequency": "2400 Hz down to 1100 Hz in 20 ms" },
+    { "node": "noise", "shape": "white", "filter": "highpass at 1.8 kHz", "gain": "snap, 28 ms decay" },
+    { "node": "gain", "envelope": "attack 2 ms, exponential decay" }
+  ],
+  "notes": "Short by design: give the clip 100 ms on the timeline and it reads as a cut accent, not a musical event."
+}

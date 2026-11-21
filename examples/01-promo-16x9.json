@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "id": "promo-aurora",
+  "name": "Aurora — 10s title promo (16:9)",
+  "description": "Text-only title sequence: pop-in hero, typewriter subline, slide-up call to action, three synthesized SFX. Needs no media files, so it plays as soon as the renderer exists.",
+  "canvas": { "aspect": "16:9", "fps": 30, "background": "#07070B" },
+  "duration": 10000,
+  "media": [],
+  "tracks": [
+    {
+      "id": "titles",
+      "type": "text",
+      "name": "Titles",
+      "clips": [
+        {
+          "id": "hero",
+          "type": "text",
+          "start": 0,
+          "duration": 2400,
+          "text": "MOTION\nFIRST",
+          "style": {
+            "font": "condensed",
+            "size": 0.2,
+            "weight": 900,
+            "color": "#F5F2EA",
+            "align": "center",
+            "lineHeight": 0.94
+          },
+          "box": { "x": 0.5, "y": 0.46, "width": 0.9, "valign": "middle" },
+          "animateIn": { "asset": "text/pop-in", "duration": 520, "params": { "overshoot": 1.18 } },
+          "keyframes": {
+            "scale": [
+              { "t": 0, "v": 1, "ease": "easeOut" },
+              { "t": 2400, "v": 1.04 }
+            ],
+            "opacity": [
+              { "t": 0, "v": 1 },
+              { "t": 1900, "v": 1 },
+              { "t": 2400, "v": 0 }
+            ]
+          }
+        },
+        {
+          "id": "subline",
+          "type": "text",
+          "start": 2500,
+          "duration": 3000,
+          "text": "an editor that writes itself",
+          "style": {
+            "font": "sans",
+            "size": 0.062,
+            "weight": 400,
+            "color": "#B9B4FF",
+            "align": "center",
+            "lineHeight": 1.2
+          },
+          "box": { "x": 0.5, "y": 0.56, "width": 0.72, "valign": "middle" },
+          "transitionIn": { "asset": "transition/fade", "duration": 400 },
+          "animateIn": { "asset": "text/typewriter", "duration": 1600, "params": { "charsPerSecond": 26, "cursor": true } },
+          "keyframes": {
+            "opacity": [
+              { "t": 0, "v": 1 },
+              { "t": 2500, "v": 1 },
+              { "t": 3000, "v": 0, "ease": "easeIn" }
+            ]
+          }
+        },
+        {
+          "id": "cta",
+          "type": "text",
+          "start": 6000,
+          "duration": 4000,
+          "text": "EXPORT IN ONE CLICK",
+          "style": {
+            "font": "condensed",
+            "size": 0.085,
+            "weight": 800,
+            "color": "#F5F2EA",
+            "align": "center",
+            "lineHeight": 1.05
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.8, "valign": "middle" },
+          "transitionIn": { "asset": "transition/zoom", "duration": 600, "params": { "from": 1.6, "blur": 8 } },
+          "animateIn": { "asset": "text/slide-up", "duration": 700, "params": { "distance": 0.12, "stagger": 60 } }
+        }
+      ]
+    },
+    {
+      "id": "sfx",
+      "type": "audio",
+      "name": "Sound effects",
+      "clips": [
+        {
+          "id": "sfx-open",
+          "type": "audio",
+          "start": 0,
+          "duration": 1200,
+          "sound": { "asset": "sfx/whoosh", "params": { "pitch": 1.05 } },
+          "volume": 0.7,
+          "fadeOut": 250
+        },
+        {
+          "id": "sfx-hit",
+          "type": "audio",
+          "start": 2500,
+          "duration": 900,
+          "sound": { "asset": "sfx/hit", "params": { "tone": 140 } },
+          "volume": 0.55
+        },
+        {
+          "id": "sfx-rise",
+          "type": "audio",
+          "start": 5600,
+          "duration": 4400,
+          "sound": { "asset": "sfx/riser", "params": { "from": 180, "to": 900 } },
+          "volume": 0.45,
+          "keyframes": {
+            "volume": [
+              { "t": 0, "v": 0.12 },
+              { "t": 4000, "v": 0.45, "ease": "easeIn" }
+            ]
+          }
+        },
+        {
+          "id": "sfx-pop",
+          "type": "audio",
+          "start": 6000,
+          "duration": 700,
+          "sound": { "asset": "sfx/pop", "params": { "pitch": 1.2 } },
+          "volume": 0.6
+        }
+      ]
+    }
+  ]
+}

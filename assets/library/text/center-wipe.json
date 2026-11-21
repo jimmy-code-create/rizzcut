@@ -1,0 +1,27 @@
+{
+  "id": "text/center-wipe",
+  "name": "Center Wipe",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "A hard-edged band opens from the centre of the text block and uncovers the words. On the way out the band closes again.",
+  "tags": ["entrance", "mask", "graphic"],
+  "mood": ["sharp", "modern"],
+  "duration": { "default": 650, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "axis",
+      "label": "Axis",
+      "type": "enum",
+      "default": "horizontal",
+      "options": ["horizontal", "vertical"],
+      "description": "Horizontal opens left to right; vertical opens top to bottom."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "center-wipe",
+    "animatedProperties": ["clip"],
+    "easing": "cubic-out"
+  },
+  "notes": "The clip is applied in the clip's own transformed space, so it still opens from the text centre after moving or scaling the block."
+}

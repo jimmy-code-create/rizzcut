@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "id": "reel-glitch",
+  "name": "Glitch Mode — 8s vertical reel (9:16)",
+  "description": "Vertical short built from three text beats and a sound bed, showing all four transitions, all four text animations and both transform and volume keyframes.",
+  "canvas": { "aspect": "9:16", "fps": 30, "background": "#0B0B12" },
+  "duration": 8000,
+  "media": [],
+  "tracks": [
+    {
+      "id": "beats",
+      "type": "text",
+      "name": "Beats",
+      "clips": [
+        {
+          "id": "beat-1",
+          "type": "text",
+          "start": 0,
+          "duration": 2200,
+          "text": "GLITCH\nMODE",
+          "style": {
+            "font": "mono",
+            "size": 0.115,
+            "weight": 700,
+            "color": "#7CFFB2",
+            "align": "center",
+            "lineHeight": 1.0
+          },
+          "box": { "x": 0.5, "y": 0.44, "width": 0.86, "valign": "middle" },
+          "animateIn": { "asset": "text/glitch", "duration": 900, "params": { "intensity": 0.7, "rgbSplit": 6 } },
+          "keyframes": {
+            "x": [
+              { "t": 0, "v": 0 },
+              { "t": 900, "v": 0 },
+              { "t": 1100, "v": 0.01 },
+              { "t": 1200, "v": -0.006 },
+              { "t": 1350, "v": 0, "ease": "easeOut" }
+            ]
+          }
+        },
+        {
+          "id": "beat-2",
+          "type": "text",
+          "start": 2400,
+          "duration": 2400,
+          "text": "SWIPE\nUP",
+          "style": {
+            "font": "condensed",
+            "size": 0.14,
+            "weight": 900,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 0.92
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.9, "valign": "middle" },
+          "transitionIn": { "asset": "transition/whip", "duration": 420, "params": { "direction": "up", "blur": 14 } },
+          "animateIn": { "asset": "text/slide-up", "duration": 600, "params": { "distance": 0.2, "stagger": 90 } }
+        },
+        {
+          "id": "beat-3",
+          "type": "text",
+          "start": 5000,
+          "duration": 3000,
+          "text": "PHASE 2",
+          "style": {
+            "font": "sans",
+            "size": 0.105,
+            "weight": 800,
+            "color": "#FFE9A8",
+            "align": "center",
+            "lineHeight": 1.1
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.8, "valign": "middle" },
+          "transitionIn": { "asset": "transition/shape-wipe", "duration": 500, "params": { "shape": "diamond", "direction": "left" } },
+          "animateIn": { "asset": "text/pop-in", "duration": 460, "params": { "overshoot": 1.24 } },
+          "keyframes": {
+            "scale": [
+              { "t": 0, "v": 1 },
+              { "t": 3000, "v": 1.08, "ease": "linear" }
+            ],
+            "opacity": [
+              { "t": 0, "v": 1 },
+              { "t": 2600, "v": 1 },
+              { "t": 3000, "v": 0 }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sfx",
+      "type": "audio",
+      "name": "Sound effects",
+      "clips": [
+        {
+          "id": "sfx-glitch-pop",
+          "type": "audio",
+          "start": 0,
+          "duration": 800,
+          "sound": { "asset": "sfx/pop", "params": { "pitch": 0.8 } },
+          "volume": 0.55
+        },
+        {
+          "id": "sfx-swipe",
+          "type": "audio",
+          "start": 2400,
+          "duration": 1000,
+          "sound": { "asset": "sfx/whoosh", "params": { "pitch": 1.25 } },
+          "volume": 0.7,
+          "fadeOut": 200
+        },
+        {
+          "id": "sfx-build",
+          "type": "audio",
+          "start": 5000,
+          "duration": 3000,
+          "sound": { "asset": "sfx/riser", "params": { "from": 220, "to": 1100 } },
+          "volume": 0.5,
+          "keyframes": {
+            "volume": [
+              { "t": 0, "v": 0.1 },
+              { "t": 2700, "v": 0.5, "ease": "easeIn" }
+            ]
+          }
+        },
+        {
+          "id": "sfx-end-hit",
+          "type": "audio",
+          "start": 7400,
+          "duration": 600,
+          "sound": { "asset": "sfx/hit", "params": { "tone": 90 } },
+          "volume": 0.65,
+          "fadeOut": 300
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "transition/zoom",
+  "name": "Zoom",
+  "category": "transition",
+  "version": 1,
+  "summary": "The outgoing clip keeps pushing towards the camera and fades, while the incoming one arrives from an oversized scale and lands at 1.",
+  "tags": ["scale", "impact", "depth"],
+  "mood": ["bold", "cinematic"],
+  "duration": { "default": 600, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "from",
+      "label": "Starting scale",
+      "type": "number",
+      "default": 1.6,
+      "min": 1,
+      "max": 4,
+      "step": 0.05,
+      "description": "Scale the incoming clip starts at. 1 disables the zoom and leaves a fade."
+    },
+    {
+      "key": "blur",
+      "label": "Blur",
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "description": "Blur on the incoming clip at the start of the move, in canvas pixels."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "zoom",
+    "easing": "cubic-out"
+  },
+  "notes": "The outgoing clip scales from 1 to 1.15: enough to feel like depth, not enough to notice the move."
+}

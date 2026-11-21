@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 1,
+  "id": "motion-pack",
+  "name": "Motion Pack — 12s capability reel",
+  "description": "A 12-second 16:9 sequence in two halves. The first four beats show the new text animations over generated SVG backdrops. The last four show the new transitions on the backdrop track while the titles cut cleanly. Every image is generated in assets/media; nothing is downloaded.",
+  "canvas": { "aspect": "16:9", "fps": 30, "background": "#0A0A0C" },
+  "duration": 12000,
+  "media": [
+    { "id": "bg-cascade", "kind": "image", "src": "assets/media/bg-cascade.svg", "name": "Cascade backdrop" },
+    { "id": "bg-tracking", "kind": "image", "src": "assets/media/bg-tracking.svg", "name": "Tracking backdrop" },
+    { "id": "bg-focus", "kind": "image", "src": "assets/media/bg-focus.svg", "name": "Focus backdrop" },
+    { "id": "bg-wipe", "kind": "image", "src": "assets/media/bg-wipe.svg", "name": "Wipe backdrop" },
+    { "id": "bg-push", "kind": "image", "src": "assets/media/bg-push.svg", "name": "Push backdrop" },
+    { "id": "bg-glitch", "kind": "image", "src": "assets/media/bg-glitch.svg", "name": "Glitch backdrop" },
+    { "id": "bg-iris", "kind": "image", "src": "assets/media/bg-iris.svg", "name": "Iris backdrop" },
+    { "id": "bg-sweep", "kind": "image", "src": "assets/media/bg-sweep.svg", "name": "Sweep backdrop" }
+  ],
+  "tracks": [
+    {
+      "id": "backdrops",
+      "name": "Backdrops",
+      "type": "video",
+      "clips": [
+        {
+          "id": "bg-1",
+          "type": "image",
+          "media": "bg-cascade",
+          "start": 0,
+          "duration": 1600,
+          "fit": "cover"
+        },
+        {
+          "id": "bg-2",
+          "type": "image",
+          "media": "bg-tracking",
+          "start": 1600,
+          "duration": 1600,
+          "fit": "cover"
+        },
+        {
+          "id": "bg-3",
+          "type": "image",
+          "media": "bg-focus",
+          "start": 3200,
+          "duration": 1600,
+          "fit": "cover"
+        },
+        {
+          "id": "bg-4",
+          "type": "image",
+          "media": "bg-wipe",
+          "start": 4800,
+          "duration": 1600,
+          "fit": "cover"
+        },
+        {
+          "id": "bg-5",
+          "type": "image",
+          "media": "bg-push",
+          "start": 6000,
+          "duration": 2000,
+          "fit": "cover",
+          "transitionIn": {
+            "asset": "transition/push",
+            "duration": 400,
+            "params": { "direction": "left" }
+          }
+        },
+        {
+          "id": "bg-6",
+          "type": "image",
+          "media": "bg-glitch",
+          "start": 7600,
+          "duration": 2000,
+          "fit": "cover",
+          "transitionIn": {
+            "asset": "transition/glitch-slice",
+            "duration": 400,
+            "params": { "intensity": 0.8, "slices": 16 }
+          }
+        },
+        {
+          "id": "bg-7",
+          "type": "image",
+          "media": "bg-iris",
+          "start": 9200,
+          "duration": 1800,
+          "fit": "cover",
+          "transitionIn": {
+            "asset": "transition/iris",
+            "duration": 400,
+            "params": { "shape": "rect" }
+          }
+        },
+        {
+          "id": "bg-8",
+          "type": "image",
+          "media": "bg-sweep",
+          "start": 10600,
+          "duration": 1400,
+          "fit": "cover",
+          "transitionIn": {
+            "asset": "transition/light-sweep",
+            "duration": 400,
+            "params": { "angle": 18, "width": 0.42, "intensity": 0.9 }
+          }
+        }
+      ]
+    },
+    {
+      "id": "titles",
+      "name": "Titles",
+      "type": "text",
+      "clips": [
+        {
+          "id": "cascade",
+          "type": "text",
+          "start": 0,
+          "duration": 1600,
+          "text": "SYSTEMS\nTHAT MOVE",
+          "style": {
+            "font": "condensed",
+            "size": 0.19,
+            "weight": 900,
+            "color": "#F2EFE8",
+            "align": "center",
+            "lineHeight": 0.92
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.86, "valign": "middle" },
+          "animateIn": {
+            "asset": "text/word-cascade",
+            "duration": 1000,
+            "params": { "stagger": 100, "distance": 0.12 }
+          }
+        },
+        {
+          "id": "tracking",
+          "type": "text",
+          "start": 1600,
+          "duration": 1600,
+          "text": "EVERY FRAME\nON PURPOSE",
+          "style": {
+            "font": "sans",
+            "size": 0.115,
+            "weight": 600,
+            "color": "#F2C14E",
+            "align": "center",
+            "lineHeight": 1.05
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.8, "valign": "middle" },
+          "animateIn": {
+            "asset": "text/tracking-in",
+            "duration": 900,
+            "params": { "spread": 0.26, "stagger": 22 }
+          }
+        },
+        {
+          "id": "focus",
+          "type": "text",
+          "start": 3200,
+          "duration": 1600,
+          "text": "NO TEMPLATES\nNO NOISE",
+          "style": {
+            "font": "serif",
+            "size": 0.145,
+            "weight": 500,
+            "color": "#F2EFE8",
+            "align": "center",
+            "lineHeight": 1.02
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.82, "valign": "middle" },
+          "animateIn": {
+            "asset": "text/focus-pull",
+            "duration": 750,
+            "params": { "blur": 22 }
+          }
+        },
+        {
+          "id": "wipe",
+          "type": "text",
+          "start": 4800,
+          "duration": 1200,
+          "text": "MAKE IT\nMOVE",
+          "style": {
+            "font": "condensed",
+            "size": 0.23,
+            "weight": 900,
+            "color": "#FF5A36",
+            "align": "center",
+            "lineHeight": 0.88
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.9, "valign": "middle" },
+          "animateIn": {
+            "asset": "text/center-wipe",
+            "duration": 700,
+            "params": { "axis": "horizontal" }
+          }
+        },
+        {
+          "id": "push",
+          "type": "text",
+          "start": 6000,
+          "duration": 1600,
+          "text": "PUSH",
+          "style": {
+            "font": "condensed",
+            "size": 0.2,
+            "weight": 900,
+            "color": "#F2EFE8",
+            "align": "center",
+            "lineHeight": 0.9
+          },
+          "box": { "x": 0.5, "y": 0.36, "width": 0.8, "valign": "middle" }
+        },
+        {
+          "id": "glitch",
+          "type": "text",
+          "start": 7600,
+          "duration": 1600,
+          "text": "GLITCH\nSLICE",
+          "style": {
+            "font": "mono",
+            "size": 0.13,
+            "weight": 700,
+            "color": "#C8FF5A",
+            "align": "center",
+            "lineHeight": 0.98
+          },
+          "box": { "x": 0.5, "y": 0.68, "width": 0.8, "valign": "middle" }
+        },
+        {
+          "id": "iris",
+          "type": "text",
+          "start": 9200,
+          "duration": 1400,
+          "text": "IRIS",
+          "style": {
+            "font": "serif",
+            "size": 0.24,
+            "weight": 500,
+            "color": "#F2EFE8",
+            "align": "center",
+            "lineHeight": 0.9
+          },
+          "box": { "x": 0.5, "y": 0.34, "width": 0.8, "valign": "middle" }
+        },
+        {
+          "id": "sweep",
+          "type": "text",
+          "start": 10600,
+          "duration": 1400,
+          "text": "LIGHT\nSWEEP",
+          "style": {
+            "font": "sans",
+            "size": 0.12,
+            "weight": 300,
+            "color": "#FFD8A8",
+            "align": "center",
+            "lineHeight": 1.05
+          },
+          "box": { "x": 0.5, "y": 0.68, "width": 0.8, "valign": "middle" }
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "name": "Sound design",
+      "type": "audio",
+      "clips": [
+        {
+          "id": "s-click",
+          "type": "audio",
+          "start": 0,
+          "duration": 220,
+          "sound": { "asset": "sfx/click", "params": { "pitch": 1.1, "snap": 0.8 } }
+        },
+        {
+          "id": "s-chime",
+          "type": "audio",
+          "start": 1600,
+          "duration": 1600,
+          "sound": { "asset": "sfx/chime", "params": { "root": 523.25, "decay": 1.8, "shimmer": 0.6 } }
+        },
+        {
+          "id": "s-shutter",
+          "type": "audio",
+          "start": 3200,
+          "duration": 450,
+          "sound": { "asset": "sfx/shutter", "params": { "snap": 0.7, "spacing": 62 } }
+        },
+        {
+          "id": "s-drop",
+          "type": "audio",
+          "start": 4800,
+          "duration": 1200,
+          "sound": { "asset": "sfx/sub-drop", "params": { "from": 140, "to": 34, "decay": 0.8 } }
+        },
+        {
+          "id": "s-whoosh",
+          "type": "audio",
+          "start": 6000,
+          "duration": 900,
+          "sound": { "asset": "sfx/whoosh", "params": { "pitch": 1.1, "air": 0.9 } }
+        },
+        {
+          "id": "s-click-2",
+          "type": "audio",
+          "start": 7600,
+          "duration": 220,
+          "sound": { "asset": "sfx/click", "params": { "pitch": 0.75, "snap": 0.9 } }
+        },
+        {
+          "id": "s-chime-2",
+          "type": "audio",
+          "start": 9200,
+          "duration": 1800,
+          "sound": { "asset": "sfx/chime", "params": { "root": 392, "decay": 2.2, "shimmer": 0.35 } }
+        },
+        {
+          "id": "s-shutter-2",
+          "type": "audio",
+          "start": 10600,
+          "duration": 450,
+          "sound": { "asset": "sfx/shutter", "params": { "snap": 0.5, "spacing": 90 } }
+        }
+      ]
+    }
+  ]
+}

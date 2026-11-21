@@ -1,0 +1,54 @@
+{
+  "id": "sfx/pop",
+  "name": "Pop",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A short sine blip that drops in pitch as it decays, fronted by a filtered click. The cheapest way to make a cut feel intentional.",
+  "tags": ["click", "blip", "accent"],
+  "mood": ["playful", "bright"],
+  "duration": { "default": 300, "min": 80, "max": 1200, "unit": "ms" },
+  "params": [
+    {
+      "key": "pitch",
+      "label": "Pitch",
+      "type": "number",
+      "default": 1,
+      "min": 0.4,
+      "max": 3,
+      "step": 0.01,
+      "description": "Multiplies the base frequency. 1 is about 720 Hz."
+    },
+    {
+      "key": "snap",
+      "label": "Snap",
+      "type": "number",
+      "default": 0.4,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Level of the initial click. 0 gives a soft round blip."
+    },
+    {
+      "key": "length",
+      "label": "Length",
+      "type": "number",
+      "default": 300,
+      "min": 80,
+      "max": 1200,
+      "step": 10,
+      "description": "Synthesis length in ms."
+    }
+  ],
+  "implementation": {
+    "module": "js/audio/sfx.js",
+    "preset": "pop",
+    "stretchToClip": true
+  },
+  "synthesis": [
+    { "node": "oscillator", "type": "sine", "frequency": "720 Hz * pitch, falling to 55% in 90 ms" },
+    { "node": "oscillator", "type": "triangle", "frequency": "2x the sine", "gain": "0.25", "note": "Adds the brittle edge." },
+    { "node": "noise", "shape": "white", "duration": "8 ms", "filter": "highpass 2 kHz", "gain": "snap * 0.5" },
+    { "node": "gain", "envelope": "attack 2 ms, exponential decay over the remaining length" }
+  ],
+  "notes": "Two pops a few frames apart read as a double accent; the timeline can stack them on one audio track."
+}

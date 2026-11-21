@@ -1,0 +1,146 @@
+# Motion — a browser video editor that an AI can drive
+
+A from-scratch, framework-free video editor. One JSON file describes a project; a canvas plays it live; the browser exports it. No build step, no dependencies, no downloaded media.
+
+**Status: phase 2 expanded.** The timeline format, the 24-asset library, the player/exporter and an editing surface (project creation, project bin, inspector, timeline drag/trim) are built. This pass adds eight text animations, eight transitions, eight synthesized sounds, type presets, generated backdrops and a bolder workstation theme. Phase 3 is the MCP server; the larger idea map is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Structure
+
+```
+.
+├─ index.html                      # editor shell: menu bar, tool rail, bin, monitor, inspector, timeline
+├─ test.html                       # dev harness: catalog checks, preset contact sheets, playable SFX
+├─ css/
+│  ├─ base.css                     # design tokens, reset, shared controls (buttons, inputs, ranges)
+│  └─ editor.css                   # workstation layout, timeline, inspector, dialogs, narrow-screen drawers
+├─ js/
+│  ├─ main.js                      # boot and wiring: document → renderer/audio/panels, transport, export
+│  ├─ test-page.js                 # logic behind test.html
+│  ├─ project/
+│  │  ├─ templates.js              # New Project options → valid timeline JSON for four starting points
+│  │  └─ doc.js                    # editable document: raw JSON, compiled model, selection, undo/redo
+│  ├─ timeline/
+│  │  ├─ validate.js               # strict loader: schema rules plus semantic rules a schema cannot state
+│  │  ├─ model.js                  # compiles JSON into tracks/clips, samples keyframes, finds transitions
+│  │  └─ library.js                # loads index.json and the 24 asset files, merges param defaults
+│  ├─ render/
+│  │  ├─ renderer.js               # draws one frame at time t, one layer per track, deterministic
+│  │  ├─ text.js                   # wrapping, alignment and eight text animation presets
+│  │  └─ transitions.js            # eight transitions between two rendered layers
+│  ├─ audio/
+│  │  ├─ sfx.js                    # eight synthesized effects from oscillators and filtered noise
+│  │  └─ engine.js                 # renders SFX to buffers, schedules clips, feeds the export bus
+│  ├─ export/
+│  │  └─ mediarecorder.js          # canvas + audio capture to a WebM download
+│  └─ ui/
+│     ├─ shell.js                  # menus, tool rail, drawers, status bar
+│     ├─ icons.js                  # hand-drawn inline SVG icon set
+│     ├─ media-panel.js            # project bin and searchable asset library
+│     ├─ inspector.js              # project settings and clip property editors
+│     ├─ project-dialog.js         # New Project dialog with a live renderer preview
+│     ├─ transport.js              # playback clock and rAF loop
+│     └─ timeline.js               # ruler, track lanes, clips, drag/trim, playhead, zoom
+├─ schema/
+│  └─ timeline.schema.json         # strict JSON Schema (draft 2020-12) for a whole project
+├─ docs/
+│  ├─ TIMELINE.md                  # how to write a project: units, fields, rules, examples
+│  ├─ BRIEF.md                     # the decisions this build is held to
+│  ├─ PLAN.md                      # the steps and how each was verified
+│  └─ ROADMAP.md                   # Phase 2 ideas: next moves and the ambitious bets
+├─ examples/
+│  ├─ 01-promo-16x9.json           # 10 s horizontal: three text beats, four SFX, keyframes
+│  ├─ 02-reel-9x16.json            # 8 s vertical: glitch, whip, shape wipe, volume ramps
+│  └─ 03-motion-pack.json          # 12 s pack reel: eight new assets + generated backdrops
+├─ assets/
+│  ├─ library/
+│  │  ├─ index.json                # catalog of all 24 starter assets
+│  │  ├─ text/                     # eight text animations (four original, four new)
+│  │  ├─ transitions/              # eight transitions (four original, four new)
+│  │  └─ sfx/                      # eight synthesized effects (four original, four new)
+│  └─ media/                       # generated SVG backdrops + your own footage/audio
+├─ tools/
+│  ├─ selftest.mjs                 # Node checks: library integrity, examples, rejected fixtures
+│  └─ check-templates.mjs          # Node checks: every New Project template/format/duration combination
+└─ README.md                       # this file
+```
+
+## Run it
+
+ES modules need a server; there is nothing to install.
+
+```bash
+python3 -m http.server 3000
+# open http://localhost:3000/index.html
+```
+
+`index.html` opens `examples/01-promo-16x9.json` immediately. Use **File → New project…** (Ctrl+N) to start from a template, **File → Open project JSON…** for a file that satisfies the schema, or **File → Save project JSON** to keep your edits.
+
+## Use it
+
+- **New project** — pick a template (empty sequence, title sequence, product promo, social reel), format (16:9 / 9:16), frame rate, duration, background and whether to include sound design. The preview is the real renderer drawing the sequence you are about to create.
+- **Project bin** — lists the clips on every track and jumps to them. The **Library** tab is the 24-asset catalog with filters, parameter defaults and an apply action for the selected clip.
+- **Inspector** — with nothing selected it edits project settings; with a clip selected it edits timing, text, colours, box, entrance animation, transition, sound parameters and transform. Text clips also get five one-click **type treatments**: Editorial, Brutalist, Terminal, Cinema and Signal. Invalid values are rejected with the validator's reason.
+- **Timeline** — click a clip to select, drag to move, drag either edge to trim, double-click to jump to its start. **Text** and **Sound** add clips at the playhead; **Split at playhead** cuts the selected clip. Audio clips that overlap are packed into stacked lanes. On phones the clip handles are wider and a bin pick closes the drawer so the edit is visible.
+- **Panels** — close the bin or inspector with their header button. On desktop **M** and **I** collapse and restore them, and **V** returns to the selection tool. On phones the same keys open the drawers.
+- **Undo / redo** — every document change, including drags, is one history step.
+- **Export** — records the canvas and the audio bus for the project duration and downloads a WebM (VP9 + Opus where supported).
+
+## Test it
+
+```bash
+# 1. Library integrity, schema enums, three examples, nine rejected fixtures
+node tools/selftest.mjs          # 69 checks, exits non-zero on failure
+
+# 2. Every template × format × frame rate × duration × sound option
+node tools/check-templates.mjs   # 720 timelines, all accepted by validateProject
+```
+
+```bash
+# 3. The same examples against the JSON Schema itself
+npx --yes ajv-cli@5 validate --spec=draft2020 \
+  -s schema/timeline.schema.json \
+  -d examples/01-promo-16x9.json \
+  -d examples/02-reel-9x16.json \
+  -d examples/03-motion-pack.json
+```
+
+In the browser:
+
+- **index.html** — press Space; the hero pops in at 0.9 s, the typewriter runs at 3 s, the CTA zooms at 6 s, and the riser climbs under it. Scrub anywhere: the picture and the sound restart from that point.
+- **test.html** — 129 checks over the 24 asset files, a contact sheet of every text preset at 30 / 60 / 95 % of its window, every transition at its midpoint, and a button that synthesizes each SFX. The file count in the repo is the proof that no audio sample exists.
+- **index.html → File → Load example — Motion pack** — a 12 s reel that exercises all eight new text/transition assets, the four new sounds, and the generated image path.
+
+Verified in the browser: template previews, all four New Project templates, creating a 9:16 8 s social reel, adding/splitting/duplicating/deleting clips, inspector text edits and every text field, type presets, image transitions, audio fades and parameters, keyframe clearing, undo/redo, library asset application (including Word Cascade and Chime), drag clamping against a neighbour's transition allowance, all four new transition midpoints over generated backdrops, Save → Open round-trip, rejection of invalid JSON without dropping the open project, focus trapping in the New Project dialog, and a 12 s image + audio export (`motion-pack.webm`, 3.0 MB, `video/webm;codecs=vp9,opus`). Mobile was audited at 432, 390, 360 and 320 px including drawers, touch dragging, sticky library details and the New Project dialog. Not verified: audio was not monitored by ear, real iOS Safari was not available, and video import still has no sample footage.
+
+## Audit pass
+
+The editor is checked as a product, not only as a schema. Menus, panel collapse, every inspector section, timeline gestures, transport, zoom, snap, guides, mute, search/filter, asset application, all four project templates, file round-trip, invalid-file handling, export and the mobile drawers were exercised at desktop and phone widths. The audit found and fixed: library search leaking between tabs, image clips missing transition controls, unfriendly `bg-5` titles, silent parameter edits, off-screen asset details on phones, a bin drawer that stayed over the monitor after selection, missing touch-action on draggable clips, undersized phone controls, and keyboard focus escaping behind the New Project dialog.
+
+## How it fits together
+
+1. **Timeline JSON** is the only source of truth. [`docs/TIMELINE.md`](docs/TIMELINE.md) is the authoring reference; [`schema/timeline.schema.json`](schema/timeline.schema.json) is the machine contract; `js/timeline/validate.js` enforces both and adds the rules a schema cannot state (unique ids, clip bounds, overlaps, keyframe order, library parameter names).
+2. **The editable document** (`js/project/doc.js`) holds the raw JSON, its compiled model, the current selection and an undo stack. Every UI action goes through it; it re-validates the edited JSON and refuses changes that would make the project illegal.
+3. **The asset library** is 24 JSON files. Each declares its id, category, tags, mood, duration and editable parameters, and the timeline may only reference them by id. `js/render/text.js`, `js/render/transitions.js` and `js/audio/sfx.js` implement them.
+4. **The player** compiles a project into tracks, draws one deterministic frame per `requestAnimationFrame`, renders each SFX once into an `AudioBuffer` so seeking is sample-exact, and records both streams with `MediaRecorder`.
+
+## Rules this project holds itself to
+
+- Plain HTML, CSS and JavaScript. No frameworks, no bundler, no runtime dependencies.
+- Everything visual and audible is generated by our own code. No downloaded images, footage, fonts or samples.
+- The JSON is the single source of truth: the renderer reads it, the validator refuses it when it is wrong, and the MCP server will write it.
+
+## The second pack
+
+**Text animations** — Pop In, Typewriter, Slide Up, Glitch, plus **Word Cascade**, **Tracking In**, **Focus Pull** and **Center Wipe**.
+
+**Transitions** — Fade, Whip Pan, Zoom, Shape Wipe, plus **Push**, **Glitch Slice**, **Iris** and **Light Sweep**.
+
+**Sounds** — Whoosh, Pop, Hit, Riser, plus **Click**, **Sub Drop**, **Shutter** and **Chime**. All are synthesized at play time.
+
+**Type treatments** — Editorial, Brutalist, Terminal, Cinema and Signal live in the text inspector. They are editor presets, not timeline assets, so they never change the JSON contract.
+
+**Generated backdrops** — eight abstract SVGs in `assets/media/` give the transition half of `03-motion-pack.json` a full-frame picture. They are authored in this repo, not downloaded.
+
+## Next (phase 3, not built)
+
+An MCP server that exposes the schema, the library catalog and a validate step, so an AI can author projects without this app open. The larger map — keyframes, media import, masks, 3D camera, collaboration and the MCP authoring loop — is in [`docs/ROADMAP.md`](docs/ROADMAP.md).

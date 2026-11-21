@@ -1,0 +1,39 @@
+{
+  "id": "text/glitch",
+  "name": "Glitch",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "Red and cyan copies of the text sit offset from the centre, displaced horizontal bands jitter sideways, and the whole thing resolves into the real colour. Every jitter value comes from a hash of the local time, so scrubbing to the same frame twice draws identical pixels.",
+  "tags": ["entrance", "distortion", "rgb-split"],
+  "mood": ["aggressive", "digital"],
+  "duration": { "default": 900, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "intensity",
+      "label": "Intensity",
+      "type": "number",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "How far bands jump and how strong the colour split is. 0 is a plain fade."
+    },
+    {
+      "key": "rgbSplit",
+      "label": "RGB split",
+      "type": "number",
+      "default": 4,
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "description": "Peak horizontal offset of the red and cyan copies, in canvas pixels."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "glitch",
+    "animatedProperties": ["x", "opacity", "colorSplit"],
+    "easing": "stepped, hash-driven"
+  },
+  "notes": "Both the incoming and outgoing directions are supported, so the same preset can be used to cut a beat out."
+}

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion — timeline editor</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect width='18' height='18' rx='3' fill='%23101013'/%3E%3Crect x='3' y='3.5' width='12' height='3' rx='1' fill='%23ff5a36'/%3E%3Crect x='3' y='7.5' width='8' height='3' rx='1' fill='%23f2efe8'/%3E%3Crect x='3' y='11.5' width='10' height='3' rx='1' fill='%23f2efe8' opacity='.5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/editor.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="menubar">
+        <div class="menubar__brand">
+          <svg class="logo" viewBox="0 0 18 18" aria-hidden="true">
+            <rect x="2" y="3" width="14" height="3.2" rx="1" fill="var(--accent)" />
+            <rect x="2" y="7.4" width="9" height="3" rx="1" fill="currentColor" opacity=".82" />
+            <rect x="2" y="11.6" width="12" height="3" rx="1" fill="currentColor" opacity=".45" />
+          </svg>
+          <span class="brand-word">Motion</span>
+        </div>
+
+        <nav class="menubar__menus" id="app-menus" aria-label="Application menu"></nav>
+
+        <div class="menubar__doc">
+          <span class="doc-state" id="mb-dirty">Saved</span>
+          <span class="doc-name" id="mb-doc-name">Untitled project</span>
+          <span class="doc-badge" id="mb-format">16:9</span>
+          <span class="doc-badge" id="mb-fps">30 fps</span>
+        </div>
+
+        <div class="menubar__right">
+          <button class="icon-btn only-narrow" id="toggle-media" type="button" title="Project bin" aria-label="Project bin">
+            <span class="ic" data-icon="film"></span>
+          </button>
+          <button class="icon-btn only-narrow" id="toggle-inspector" type="button" title="Inspector" aria-label="Inspector">
+            <span class="ic" data-icon="sliders"></span>
+          </button>
+          <button class="icon-btn" id="undo" type="button" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo">
+            <span class="ic" data-icon="undo"></span>
+          </button>
+          <button class="icon-btn" id="redo" type="button" data-action="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+            <span class="ic" data-icon="redo"></span>
+          </button>
+          <span class="menubar__sep"></span>
+          <button class="btn btn--sm btn--accent" id="export" type="button" data-action="export" title="Export the sequence">
+            <span class="ic" data-icon="download"></span>
+            <span id="export-label">Export</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="app-menu" id="app-menu" hidden></div>
+
+      <div class="workspace">
+        <aside class="toolrail" aria-label="Tools">
+          <button class="tool is-active" type="button" data-tool="select" title="Selection tool (V)" aria-label="Selection tool">
+            <span class="ic" data-icon="select"></span>
+          </button>
+          <button class="tool" type="button" data-tool="text" title="Text tool — add a title at the playhead (T)" aria-label="Text tool">
+            <span class="ic" data-icon="text"></span>
+          </button>
+          <button class="tool" type="button" data-tool="razor" title="Razor — split the selected clip (C)" aria-label="Razor tool">
+            <span class="ic" data-icon="razor"></span>
+          </button>
+          <span class="toolrail__sep"></span>
+          <button class="tool is-active" type="button" id="snap-rail" data-action="toggle-snap" title="Toggle snapping" aria-label="Toggle snapping">
+            <span class="ic" data-icon="grid"></span>
+          </button>
+        </aside>
+
+        <div class="editor">
+          <div class="upper">
+            <section class="panel panel--media" id="panel-media" aria-label="Project bin">
+              <header class="panel__head">
+                <div class="tabs" role="tablist" aria-label="Project bin">
+                  <button class="tab is-active" id="tab-project" type="button" role="tab" aria-selected="true">Project</button>
+                  <button class="tab" id="tab-library" type="button" role="tab" aria-selected="false">Library</button>
+                </div>
+                <div class="panel__actions">
+                  <button class="icon-btn" id="media-close" type="button" title="Hide project bin" aria-label="Hide project bin">
+                    <span class="ic" data-icon="close"></span>
+                  </button>
+                </div>
+              </header>
+              <div class="panel__body" id="media-body"></div>
+            </section>
+
+            <section class="panel panel--monitor" aria-label="Program monitor">
+              <header class="panel__head">
+                <div class="tabs">
+                  <button class="tab is-active" type="button">Program</button>
+                </div>
+                <div class="panel__actions">
+                  <span class="monitor__scale" id="view-scale">Fit</span>
+                  <button class="icon-btn" id="view-safe" type="button" data-action="toggle-guides" title="Safe guides (G)" aria-label="Safe guides">
+                    <span class="ic" data-icon="safe"></span>
+                  </button>
+                  <button class="icon-btn" type="button" data-action="fit-monitor" title="Fit monitor" aria-label="Fit monitor">
+                    <span class="ic" data-icon="fit"></span>
+                  </button>
+                </div>
+              </header>
+
+              <div class="monitor">
+                <div class="monitor__stage" id="stage">
+                  <div class="monitor__canvas-wrap">
+                    <canvas id="preview" width="1920" height="1080"></canvas>
+                    <div class="monitor__guides" id="guides" hidden></div>
+                  </div>
+                </div>
+
+                <div class="monitor__bar">
+                  <div class="monitor__time">
+                    <span class="timecode" id="timecode">00:00.000</span>
+                    <span class="timecode timecode--dim" id="duration-label">/ 00:10.000</span>
+                  </div>
+                  <div class="monitor__buttons">
+                    <button class="icon-btn" id="restart" type="button" title="Go to start (Home)" aria-label="Go to start">
+                      <span class="ic" data-icon="skipStart"></span>
+                    </button>
+                    <button class="icon-btn step-btn" id="prev-frame" type="button" title="Previous frame" aria-label="Previous frame">
+                      <span class="ic" data-icon="chevronLeft"></span>
+                    </button>
+                    <button class="play-btn" id="play" type="button" aria-label="Play" data-state="paused">
+                      <span class="ic" data-icon="play"></span>
+                    </button>
+                    <button class="icon-btn step-btn" id="next-frame" type="button" title="Next frame" aria-label="Next frame">
+                      <span class="ic" data-icon="chevronRight"></span>
+                    </button>
+                    <button class="icon-btn" id="go-end" type="button" title="Go to end (End)" aria-label="Go to end">
+                      <span class="ic" data-icon="skipEnd"></span>
+                    </button>
+                  </div>
+                  <div class="monitor__scrub">
+                    <input id="scrub" type="range" min="0" max="10000" step="1" value="0" aria-label="Seek" />
+                  </div>
+                  <span class="monitor__fps" id="monitor-fps">30 fps</span>
+                </div>
+              </div>
+            </section>
+
+            <aside class="panel panel--inspector" aria-label="Inspector">
+              <header class="panel__head">
+                <div class="tabs">
+                  <button class="tab is-active" type="button">Inspector</button>
+                </div>
+                <div class="panel__actions">
+                  <button class="icon-btn" id="inspector-close" type="button" title="Hide inspector" aria-label="Hide inspector">
+                    <span class="ic" data-icon="close"></span>
+                  </button>
+                </div>
+              </header>
+              <div class="panel__body" id="inspector-body"></div>
+            </aside>
+          </div>
+
+          <section class="panel panel--timeline" aria-label="Timeline">
+            <header class="panel__head panel__head--timeline">
+              <div class="tabs">
+                <button class="tab is-active" type="button">Timeline</button>
+                <span class="panel__meta" id="tl-meta">2 tracks · 0 clips</span>
+              </div>
+              <div class="tl-tools">
+                <button class="btn btn--sm" type="button" data-action="add-text" title="Add a title at the playhead (T)" aria-label="Add a title at the playhead">
+                  <span class="ic" data-icon="text"></span>
+                  <span class="btn__label">Text</span>
+                </button>
+                <button class="btn btn--sm" type="button" data-action="add-sound" title="Add a sound at the playhead (S)" aria-label="Add a sound at the playhead">
+                  <span class="ic" data-icon="wave"></span>
+                  <span class="btn__label">Sound</span>
+                </button>
+                <span class="panel__sep"></span>
+                <button class="icon-btn is-active" id="tl-snap" type="button" data-action="toggle-snap" title="Toggle snapping" aria-label="Toggle snapping">
+                  <span class="ic" data-icon="grid"></span>
+                </button>
+                <button class="icon-btn" type="button" data-action="zoom-out" title="Zoom out" aria-label="Zoom out">
+                  <span class="ic" data-icon="minus"></span>
+                </button>
+                <input class="zoom" id="tl-zoom" type="range" min="20" max="240" step="10" value="90" aria-label="Timeline zoom" />
+                <button class="icon-btn" type="button" data-action="zoom-in" title="Zoom in" aria-label="Zoom in">
+                  <span class="ic" data-icon="plus"></span>
+                </button>
+                <span class="mono-label" id="tl-zoom-label">90 px/s</span>
+              </div>
+            </header>
+            <div class="tl" id="timeline"></div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="statusbar">
+        <span class="statusbar__tool" id="status-tool">Selection tool</span>
+        <span class="statusbar__hint" id="status-hint">Click a clip to inspect · drag to move · drag an edge to trim</span>
+        <span class="statusbar__right">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-message">Ready</span>
+        </span>
+      </footer>
+    </div>
+
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+    <div class="dialog" id="project-dialog" hidden>
+      <div class="dialog__backdrop" data-close></div>
+      <div class="dialog__panel dialog__panel--wide" role="dialog" aria-modal="true" aria-labelledby="np-title">
+        <header class="dialog__head">
+          <div>
+            <h2 id="np-title">New project</h2>
+            <p>Pick a starting point. Every option writes the same timeline JSON you can edit after.</p>
+          </div>
+          <button class="icon-btn" type="button" data-close title="Close" aria-label="Close new project dialog">
+            <span class="ic" data-icon="close"></span>
+          </button>
+        </header>
+
+        <div class="dialog__body">
+          <div class="np">
+            <div class="np__form">
+              <div class="field">
+                <span class="field__label">Project name</span>
+                <input id="np-name" class="inp" type="text" maxlength="120" autocomplete="off" />
+              </div>
+
+              <div class="field">
+                <span class="field__label">Starting point</span>
+                <div class="np-cards" id="np-templates"></div>
+              </div>
+
+              <div class="np__grid">
+                <div class="field">
+                  <span class="field__label">Format</span>
+                  <div class="seg seg--wrap" id="np-aspect"></div>
+                </div>
+                <div class="field">
+                  <span class="field__label">Frame rate</span>
+                  <select id="np-fps" class="inp inp--select"></select>
+                </div>
+                <div class="field">
+                  <span class="field__label">Duration</span>
+                  <div class="inp-wrap">
+                    <input id="np-duration" class="inp inp--num" type="number" min="500" max="600000" step="500" value="10000" />
+                    <span class="inp-unit">ms</span>
+                  </div>
+                  <div class="np-presets" id="np-duration-presets"></div>
+                </div>
+                <div class="field">
+                  <span class="field__label">Background</span>
+                  <div class="np-bg" id="np-bg"></div>
+                  <label class="color-mini">
+                    <input id="np-bg-custom" type="color" value="#07070b" aria-label="Custom background colour" />
+                    <span>Custom colour</span>
+                  </label>
+                </div>
+              </div>
+
+              <label class="check check--boxed">
+                <input id="np-audio" type="checkbox" checked />
+                <span>
+                  <strong>Sound design</strong>
+                  <em>Whooshes on the cuts, a hit on every beat, a riser into the last card.</em>
+                </span>
+              </label>
+            </div>
+
+            <aside class="np__aside">
+              <div class="np__frame" id="np-frame" data-aspect="16:9">
+                <canvas id="np-canvas" width="1920" height="1080"></canvas>
+                <span class="np__safe"></span>
+              </div>
+              <div class="np__meta" id="np-meta">1920 × 1080 · 30 fps</div>
+              <p class="np__summary" id="np-summary">The preview is the real renderer drawing the project these options create.</p>
+            </aside>
+          </div>
+        </div>
+
+        <footer class="dialog__foot">
+          <span class="dialog__note">Ctrl + Enter creates the project</span>
+          <button class="btn" type="button" data-close>Cancel</button>
+          <button class="btn btn--accent" type="button" id="np-create">Create project</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="dialog" id="shortcuts-dialog" hidden>
+      <div class="dialog__backdrop" data-close></div>
+      <div class="dialog__panel" role="dialog" aria-modal="true" aria-labelledby="keys-title">
+        <header class="dialog__head">
+          <div>
+            <h2 id="keys-title">Keyboard</h2>
+            <p>The timeline dock has focus by default.</p>
+          </div>
+          <button class="icon-btn" type="button" data-close title="Close" aria-label="Close keyboard shortcuts">
+            <span class="ic" data-icon="close"></span>
+          </button>
+        </header>
+        <div class="dialog__body">
+          <dl class="keys-grid">
+            <div><dt><kbd>Space</kbd></dt><dd>Play / pause</dd></div>
+            <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Nudge 100 ms</dd></div>
+            <div><dt><kbd>Shift</kbd> + arrows</dt><dd>Nudge 1 s</dd></div>
+            <div><dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>Start / end</dd></div>
+            <div><dt><kbd>V</kbd></dt><dd>Selection tool</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd>Add a title at the playhead</dd></div>
+            <div><dt><kbd>S</kbd></dt><dd>Add a sound at the playhead</dd></div>
+            <div><dt><kbd>C</kbd></dt><dd>Split the selected clip</dd></div>
+            <div><dt><kbd>Del</kbd></dt><dd>Delete the selected clip</dd></div>
+            <div><dt><kbd>Ctrl</kbd> + <kbd>D</kbd></dt><dd>Duplicate clip</dd></div>
+            <div><dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Undo</dd></div>
+            <div><dt><kbd>Ctrl</kbd> + <kbd>⇧</kbd> + <kbd>Z</kbd></dt><dd>Redo</dd></div>
+            <div><dt><kbd>G</kbd></dt><dd>Safe guides</dd></div>
+            <div><dt><kbd>M</kbd> <kbd>I</kbd></dt><dd>Project bin / inspector</dd></div>
+            <div><dt><kbd>Ctrl</kbd> + <kbd>N</kbd></dt><dd>New project</dd></div>
+            <div><dt><kbd>Ctrl</kbd> + <kbd>S</kbd></dt><dd>Save project JSON</dd></div>
+            <div><dt><kbd>Ctrl</kbd> + <kbd>O</kbd></dt><dd>Open project JSON</dd></div>
+          </dl>
+          <p class="insp-note" style="margin-top: 14px">
+            Drag a clip to move it, drag its left or right edge to trim, double-click to jump to its start.
+            Clips on a text or video track cannot overlap unless the later clip has a transition.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <input id="file-input" type="file" accept="application/json,.json" hidden />
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

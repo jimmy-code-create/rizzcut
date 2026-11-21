@@ -1,0 +1,26 @@
+{
+  "id": "transition/iris",
+  "name": "Iris",
+  "category": "transition",
+  "version": 1,
+  "summary": "A circle or rectangle opens from the centre of the frame to reveal the incoming clip. The centre-out counterpart to Shape Wipe's edge-in masks.",
+  "tags": ["mask", "centre", "geometric"],
+  "mood": ["focused", "classic"],
+  "duration": { "default": 650, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    {
+      "key": "shape",
+      "label": "Shape",
+      "type": "enum",
+      "default": "circle",
+      "options": ["circle", "rect"],
+      "description": "Circle grows radially; rect opens as a centred box."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "iris",
+    "easing": "cubic-in-out"
+  },
+  "notes": "The circle radius is based on the canvas diagonal, so the final frame is fully covered in both 16:9 and 9:16."
+}

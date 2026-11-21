@@ -1,0 +1,54 @@
+{
+  "id": "sfx/whoosh",
+  "name": "Whoosh",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A band of noise sweeps upward and swells, then falls away. Synthesized live: there is no audio file behind it.",
+  "tags": ["air", "sweep", "motion"],
+  "mood": ["energetic", "smooth"],
+  "duration": { "default": 900, "min": 120, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "pitch",
+      "label": "Pitch",
+      "type": "number",
+      "default": 1,
+      "min": 0.4,
+      "max": 2.5,
+      "step": 0.01,
+      "description": "Multiplies the whole sweep. Below 1 is heavier, above 1 is thinner."
+    },
+    {
+      "key": "air",
+      "label": "Air",
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Filter resonance and bandwidth. High values hiss, low values sound like a cloth pull."
+    },
+    {
+      "key": "length",
+      "label": "Length",
+      "type": "number",
+      "default": 900,
+      "min": 120,
+      "max": 3000,
+      "step": 10,
+      "description": "Synthesis length in ms. The player stretches this to the clip duration when the timeline does not set it."
+    }
+  ],
+  "implementation": {
+    "module": "js/audio/sfx.js",
+    "preset": "whoosh",
+    "stretchToClip": true
+  },
+  "synthesis": [
+    { "node": "noise", "shape": "white", "note": "Two seconds of white noise, generated once and looped by the buffer source." },
+    { "node": "biquad", "type": "bandpass", "frequency": "260 Hz to 2600 Hz, exponential", "q": "0.7 to 3.2 from air" },
+    { "node": "gain", "envelope": "0 to 1 over the first 55%, then to 0 at the end" },
+    { "node": "pan", "motion": "-0.35 to 0.35, one pass", "note": "Gives the sweep a direction even in mono." }
+  ],
+  "notes": "A whoosh under a whip transition should start slightly before the cut; the timeline controls that with the clip start."
+}

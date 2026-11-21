@@ -1,0 +1,17 @@
+{
+  "id": "transition/fade",
+  "name": "Fade",
+  "category": "transition",
+  "version": 1,
+  "summary": "A plain cross-dissolve. The outgoing clip holds at full opacity while the incoming clip ramps from 0 to 1 over the transition window.",
+  "tags": ["dissolve", "soft", "neutral"],
+  "mood": ["calm", "neutral"],
+  "duration": { "default": 400, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [],
+  "implementation": {
+    "module": "js/render/transitions.js",
+    "preset": "fade",
+    "easing": "cubic-in-out"
+  },
+  "notes": "With no previous clip to overlap, the same preset reads as a fade up from the canvas background."
+}

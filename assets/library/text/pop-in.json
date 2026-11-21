@@ -1,0 +1,29 @@
+{
+  "id": "text/pop-in",
+  "name": "Pop In",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "Text starts small and slightly transparent, grows past its final size and settles. Reads as a stamp: good for a title card or a single loud word.",
+  "tags": ["entrance", "scale", "punch"],
+  "mood": ["bold", "playful"],
+  "duration": { "default": 520, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "overshoot",
+      "label": "Overshoot",
+      "type": "number",
+      "default": 1.16,
+      "min": 1,
+      "max": 1.6,
+      "step": 0.01,
+      "description": "Peak scale before settling at 1. 1 removes the bounce."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "pop-in",
+    "animatedProperties": ["scale", "opacity"],
+    "easing": "cubic-out"
+  },
+  "notes": "Alpha reaches full within the first third of the window, so the motion carries the entrance rather than the fade."
+}

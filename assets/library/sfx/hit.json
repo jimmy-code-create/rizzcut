@@ -1,0 +1,64 @@
+{
+  "id": "sfx/hit",
+  "name": "Hit",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A low sine thump with a quick downward pitch bend, plus a low-passed noise burst for the transient. Lands a cut without a drum library.",
+  "tags": ["impact", "low", "boom"],
+  "mood": ["heavy", "serious"],
+  "duration": { "default": 900, "min": 120, "max": 2500, "unit": "ms" },
+  "params": [
+    {
+      "key": "tone",
+      "label": "Tone",
+      "type": "number",
+      "default": 120,
+      "min": 40,
+      "max": 400,
+      "step": 1,
+      "description": "Starting frequency of the body, in Hz. 60 is a sub, 200 is a knock."
+    },
+    {
+      "key": "decay",
+      "label": "Decay",
+      "type": "number",
+      "default": 0.55,
+      "min": 0.05,
+      "max": 1,
+      "step": 0.01,
+      "description": "Share of the length the body takes to fall silent."
+    },
+    {
+      "key": "punch",
+      "label": "Punch",
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "description": "Level of the noise transient at the very start."
+    },
+    {
+      "key": "length",
+      "label": "Length",
+      "type": "number",
+      "default": 900,
+      "min": 120,
+      "max": 2500,
+      "step": 10,
+      "description": "Synthesis length in ms."
+    }
+  ],
+  "implementation": {
+    "module": "js/audio/sfx.js",
+    "preset": "hit",
+    "stretchToClip": true
+  },
+  "synthesis": [
+    { "node": "oscillator", "type": "sine", "frequency": "tone Hz, bending down to 45% in 120 ms" },
+    { "node": "noise", "shape": "white", "filter": "lowpass 900 Hz, sweeping to 200 Hz", "gain": "punch * 0.6", "duration": "180 ms" },
+    { "node": "gain", "envelope": "attack 1 ms, exponential decay scaled by decay" },
+    { "node": "limiter", "note": "A soft clip stage keeps stacked hits from tearing." }
+  ],
+  "notes": "For a riser-plus-drop, place a hit on the same frame the riser ends; the two share the audio track without conflict."
+}

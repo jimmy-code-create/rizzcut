@@ -1,0 +1,39 @@
+{
+  "id": "text/slide-up",
+  "name": "Slide Up",
+  "category": "text-animation",
+  "version": 1,
+  "summary": "Each line travels up from below its resting position and fades in, starting a little after the line above it. The stagger is what makes a two-line title feel typeset rather than pasted.",
+  "tags": ["entrance", "motion", "editorial"],
+  "mood": ["calm", "premium"],
+  "duration": { "default": 700, "min": 50, "max": 3000, "unit": "ms" },
+  "params": [
+    {
+      "key": "distance",
+      "label": "Distance",
+      "type": "number",
+      "default": 0.1,
+      "min": 0.01,
+      "max": 0.4,
+      "step": 0.01,
+      "description": "How far below its resting place a line starts, as a fraction of canvas height."
+    },
+    {
+      "key": "stagger",
+      "label": "Stagger",
+      "type": "number",
+      "default": 60,
+      "min": 0,
+      "max": 400,
+      "step": 10,
+      "description": "Delay between the start of consecutive lines, in ms. 0 moves every line together."
+    }
+  ],
+  "implementation": {
+    "module": "js/render/text.js",
+    "preset": "slide-up",
+    "animatedProperties": ["y", "opacity"],
+    "easing": "cubic-out"
+  },
+  "notes": "Distance is a canvas fraction, not pixels, so the same value behaves the same at 16:9 and 9:16."
+}
