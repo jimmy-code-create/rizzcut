@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { catalogFromAssets, formatValidation, validateProject } from '../js/timeline/validate.js';
 import { parseCaptions, timeToMs } from '../js/ui/captions-dialog.js';
+import { OPERATIONS, applyOperations, describeProject } from '../js/ai/ops.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async (relative) => JSON.parse(await readFile(path.join(root, relative), 'utf8'));
@@ -95,6 +96,7 @@ const exampleFiles = [
   'examples/02-reel-9x16.json',
   'examples/03-motion-pack.json',
   'examples/04-effects-lab.json',
+  'examples/05-ai-showcase.json',
 ];
 const examples = new Map();
 for (const file of exampleFiles) {
@@ -196,6 +198,90 @@ rejects('a keyframe for a property that cannot animate', (p) => {
 const speedProject = clone();
 speedProject.tracks[0].clips[0].keyframes = { speed: [{ t: 0, v: 0.5 }, { t: 900, v: 2 }] };
 expect('a speed ramp validates', validateProject(speedProject, catalog).ok);
+
+
+/* -------------------------------------------------------------------------- */
+console.log('\nAI operations');
+/* -------------------------------------------------------------------------- */
+
+const aiOps = await readJson('examples/05-ai-ops.json');
+const generated = applyOperations(null, aiOps, { catalog });
+expect('the operation file builds a valid project', generated.ok, JSON.stringify(generated.errors));
+const committed = await readJson('examples/05-ai-showcase.json');
+expect(
+  'the committed showcase is exactly what those operations produce',
+  generated.ok && JSON.stringify(generated.project) === JSON.stringify(committed),
+  'run: node tools/ai.mjs apply examples/05-ai-ops.json --out examples/05-ai-showcase.json',
+);
+
+/** One pass over every documented operation, on a throwaway project. */
+const coverage = [
+  { op: 'newProject', name: 'Coverage', duration: 12000 },
+  { op: 'addMedia', kind: 'video', src: 'local://footage.mp4', name: 'Footage', duration: 9000 },
+  { op: 'addMedia', kind: 'image', src: 'assets/media/bg-iris.svg', name: 'Iris' },
+  { op: 'addMedia', kind: 'audio', src: 'local://song.mp3', name: 'Song', duration: 20000 },
+  { op: 'addMedia', kind: 'image', src: 'assets/media/bg-sweep.svg', name: 'Sweep', id: 'unused' },
+  { op: 'removeMedia', media: 'unused' },
+  { op: 'addTrack', type: 'text', id: 'titles', name: 'Titles' },
+  { op: 'addTrack', type: 'text', id: 'scratch', name: 'Scratch' },
+  { op: 'setTrack', track: 'scratch', name: 'Temp', volume: 1 },
+  { op: 'removeTrack', track: 'scratch' },
+  { op: 'addTrack', type: 'audio', id: 'sound', name: 'Sound', at: 99 },
+  { op: 'addTrack', type: 'video', id: 'overlay', name: 'Overlay' },
+  { op: 'addClip', track: 'overlay', media: 'footage', at: 0, duration: 4000, id: 'foot' },
+  { op: 'updateClip', clipId: 'foot', patch: { grade: { contrast: 0.1 } } },
+  { op: 'setSpeed', clipId: 'foot', speed: 1.5 },
+  { op: 'setKeyframes', clipId: 'foot', property: 'speed', points: [{ t: 0, v: 0.5 }, { t: 1000, v: 2 }] },
+  { op: 'removeKeyframe', clipId: 'foot', property: 'speed', t: 0 },
+  { op: 'clearKeyframes', clipId: 'foot', property: 'speed' },
+  { op: 'setKeyframes', clipId: 'foot', property: 'opacity', points: [{ t: 0, v: 0 }, { t: 500, v: 1 }] },
+  { op: 'splitClip', clipId: 'foot', at: 2000 },
+  { op: 'trimClip', clipId: 'foot-b', start: 2100, end: 3500 },
+  { op: 'freezeClip', clipId: 'foot-b', at: 3000 },
+  { op: 'reverseClip', clipId: 'foot-b-b' },
+  { op: 'duplicateClip', clipId: 'foot-b-b', at: 4000 },
+  { op: 'moveClip', clipId: 'foot-b-b-copy', start: 5000 },
+  { op: 'removeClip', clipId: 'foot-b-b-copy' },
+  { op: 'detachAudio', clipId: 'foot' },
+  { op: 'addClip', track: 'titles', text: 'Coverage', at: 500, duration: 2500, id: 'title' },
+  { op: 'setAnimation', clipId: 'title', asset: 'text/pop-in' },
+  { op: 'setTransition', clipId: 'title', asset: 'transition/fade' },
+  { op: 'addCaptions', cues: [{ start: 3000, end: 4500, text: 'A caption' }] },
+  { op: 'addClip', track: 'sound', sound: { asset: 'sfx/whoosh' }, at: 6000, duration: 600, id: 'whoosh' },
+  { op: 'orderTracks', order: ['video', 'overlay', 'titles', 'sound', 'captions'] },
+  { op: 'fitDuration' },
+  { op: 'setProject', aspect: '9:16' },
+];
+
+const coverageResult = applyOperations(null, coverage, { catalog });
+expect('one operation of every kind applies cleanly', coverageResult.ok, JSON.stringify(coverageResult.errors));
+const used = new Set(coverage.map((entry) => entry.op));
+const missing = OPERATIONS.map((entry) => entry.name).filter((name) => !used.has(name));
+expect(`the coverage pass exercises all ${OPERATIONS.length} operations`, missing.length === 0, `missing: ${missing.join(', ')}`);
+
+const coverProject = coverageResult.project;
+const findCoverClip = (id) => {
+  for (const track of coverProject.tracks) {
+    const clip = track.clips.find((item) => item.id === id);
+    if (clip) return clip;
+  }
+  return null;
+};
+expect('split moved the source offset forward', findCoverClip('foot-b')?.trimStart > 0, JSON.stringify(findCoverClip('foot-b')));
+expect('freeze and reverse survive the split', Boolean(findCoverClip('foot-b-b')?.freeze && findCoverClip('foot-b-b')?.reverse));
+expect('detach audio made an audio clip and muted the video', findCoverClip('foot')?.muted === true && coverProject.tracks.some((track) => track.clips.some((clip) => clip.type === 'audio' && clip.media === 'footage-audio')));
+expect('captions created their own text track', coverProject.tracks.some((track) => track.id === 'captions' && track.clips.length === 1));
+
+const beforeBad = JSON.stringify(coverProject);
+const badEdit = applyOperations(coverProject, [{ op: 'addClip', track: 'overlay', media: 'iris', at: 1000, duration: 1000 }], { catalog });
+expect('an overlapping clip is refused with the operation index', !badEdit.ok && badEdit.errors[0].op === 0 && /busy/.test(badEdit.errors[0].message), JSON.stringify(badEdit.errors));
+expect('a failed list changes nothing', JSON.stringify(coverProject) === beforeBad);
+
+const unknownOp = applyOperations(coverProject, [{ op: 'make-it-pop' }], { catalog });
+expect('an unknown operation names the alternatives', !unknownOp.ok && /unknown operation/.test(unknownOp.errors[0].message) && /addClip/.test(unknownOp.errors[0].message));
+
+const summary = describeProject(coverProject);
+expect('describe_project summarises tracks and clips', summary.tracks.length === coverProject.tracks.length && summary.clips.length > 0 && summary.clips.every((clip) => Number.isInteger(clip.start)));
 
 /* -------------------------------------------------------------------------- */
 console.log('\nCaptions');

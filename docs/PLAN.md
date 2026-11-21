@@ -94,6 +94,18 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 | Four canvas formats | `tools/check-templates.mjs` builds 1440 template combinations across 16:9, 9:16, 1:1 and 4:5, all valid |
 | Blue workstation theme | Full token pass plus hardcoded colours; audited at 1440 px and 432/390 px with no horizontal overflow |
 
+## Step 8 — The AI surface (done)
+
+| Task | How it was verified |
+| --- | --- |
+| One operation vocabulary | `js/ai/ops.js` holds 26 operations and `OPERATIONS` metadata; the self-test runs one of every kind and fails if any documented operation is missing a handler |
+| Atomic, attributed edits | The self-test applies an overlapping clip and asserts `ok: false`, `errors[0].op === 0`, a “busy” message and an unchanged project |
+| CLI | `node tools/ai.mjs apply examples/05-ai-ops.json --out …` builds the 16 s showcase; `describe` and `validate` read it back; exit code 1 on failure |
+| MCP server | A real stdio client session: `initialize` → 13 tools → `new_project` (1:1) → `apply_operations` (media + clip + mask/grade) → `describe_project` → an unknown op returning `isError` → `save_project` writing 793 bytes |
+| Browser bridge | `window.motionAI` on the live app: applied a track + clip (15 → 16 clips), refused an overlapping clip with the operation index, undid back to 15 |
+| A project built only from operations | `examples/05-ai-ops.json` (35 operations) generates `examples/05-ai-showcase.json`; the self-test asserts the two are byte-identical and the editor loads the result with 15 clips and zero warnings |
+| Docs that cannot drift | `docs/AI.md` and the MCP tool descriptions are derived from the same `OPERATIONS` list the handlers implement |
+
 ## Known limits
 
 - Export is realtime capture (`MediaRecorder`), so a 10 s project takes 10 s to record and its quality is whatever the browser encodes. A WebCodecs path would be faster than realtime and is the natural upgrade.
@@ -104,7 +116,8 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 - Keyframes are per property and authored in the inspector or JSON. There is no bezier curve editor and no keyframe lane with draggable points.
 - Canvas resolution follows the aspect preset (1920×1080, 1080×1920, 1080×1080, 1080×1350). Export can scale down but there is no custom resolution.
 - Imported media lives in the browser session. The JSON references `local://<name>` and needs a relink after reopening; there is no IndexedDB cache yet.
-- No AI model runs here: no speech-to-text, no generative video, no learned background removal. Captions are imported and keying is a real chroma key, by design.
+- No AI *model* runs here: no speech-to-text, no generative video, no learned background removal. Captions are imported and keying is a real chroma key, by design. What ships is the AI *control surface*: operations, MCP, CLI and an in-page API.
+- An agent can edit and validate but not encode: video export still happens in the browser, because the canvas, WebAudio graph and MediaRecorder live there. `export_plan` states this rather than pretending.
 - The editing surface has no multi-select, track reordering, collapsing or nesting. Audio clip overlaps are packed into stacked lanes rather than separate tracks.
 - Undo history is in-memory only; saving writes a JSON download and does not persist to local storage.
 - Audio was not listened to during verification; export success is measured by file type and size, not by ear. A 12 s image + audio export produced `motion-pack.webm`, 3.0 MB, `video/webm;codecs=vp9,opus`.

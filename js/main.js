@@ -8,6 +8,7 @@ import { AudioEngine } from './audio/engine.js';
 import { downloadBlob, exportProject } from './export/mediarecorder.js';
 import { createRenderer } from './render/renderer.js';
 import { createDocument } from './project/doc.js';
+import { installAiBridge } from './ai/bridge.js';
 import { createMediaRegistry } from './project/media.js';
 import { loadLibrary } from './timeline/library.js';
 import { createCaptionsDialog } from './ui/captions-dialog.js';
@@ -25,6 +26,7 @@ const EXAMPLES = {
   reel: 'examples/02-reel-9x16.json',
   pack: 'examples/03-motion-pack.json',
   lab: 'examples/04-effects-lab.json',
+  ai: 'examples/05-ai-showcase.json',
 };
 
 const els = {
@@ -575,6 +577,7 @@ const actions = {
   'example-reel': () => loadExample('reel'),
   'example-pack': () => loadExample('pack'),
   'example-lab': () => loadExample('lab'),
+  'example-ai': () => loadExample('ai'),
   export: handleExport,
   undo: () => {
     if (state.doc?.undo()) setStatus('Undo', 'ok');
@@ -853,6 +856,7 @@ async function boot() {
   }
 
   state.doc = createDocument({ catalog: state.library.catalog, library: state.library });
+  installAiBridge({ doc: state.doc, catalog: state.library.catalog, onImport: importMedia, onExport: runExport });
 
   state.shell = createShell({
     actions,

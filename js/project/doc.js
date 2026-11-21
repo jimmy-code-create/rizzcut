@@ -691,6 +691,7 @@ export function createDocument({ catalog, library }) {
     },
     load,
     markSaved,
+    update,
     undo,
     redo,
     selectClip,

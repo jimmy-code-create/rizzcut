@@ -52,9 +52,9 @@ A second workspace where clips, text, shapes and effects are nodes. An expressio
 
 Give layers a `z` value, add a camera with position/rotation/focal length, and render with CSS 3D or WebGL. Text and backdrops separate in depth; a camera move becomes a single animation. Risk: WebGL renderer is a large rewrite; keep the 2D canvas as the fallback.
 
-### 3. MCP director loop
+### 3. MCP director loop (server delivered)
 
-The Phase 3 server exposes `get_schema`, `search_library`, `validate_project` and `render_poster`. An agent writes a brief, gets a validated timeline and a poster, then iterates. Add `explain_rejection` so the model can repair its own JSON. This is the reason the format exists. Risk: the loop needs good tool descriptions and rate limits; the model must never receive a blank error.
+`tools/mcp.mjs` now exposes the contract, the library, the operation layer, validation and save/load over stdio, and every rejection names the operation, the path and a fix. What is still missing from the loop: a rendered poster (needs a headless canvas) and a brief-to-storyboard step. An agent can already write a brief, apply operations, read `describe_project`, repair a rejected edit and save a valid project; it cannot yet see the frame it made.
 
 ### 4. Real-time collaboration rooms
 
@@ -99,7 +99,7 @@ Split the timeline into chunks, render each in a Web Worker with `OffscreenCanva
 
 1. **Keyframes + curves.** Every asset already animates; the user cannot direct the result. This is the highest ratio of perceived power to schema change, and it makes the existing library feel twice as large.
 2. **A mask you can draw, and a tracker.** Import works and chroma key removes a screen, but a pen-tool mask plus motion tracking is the difference between a fixed vignette and rotoscoping a subject.
-3. **MCP director loop.** The format, validator and library were designed for an agent. Proving that loop is the differentiator no template editor has.
+3. **MCP director loop.** The server, operations and self-repair errors exist. The missing half is seeing the picture: a poster render, then a brief-to-storyboard pass.
 
 ## Six-week shape
 
@@ -109,7 +109,7 @@ Split the timeline into chunks, render each in a Web Worker with `OffscreenCanva
 | 2 | Video thumbnails, source monitor, proxy handling for 4K | Cut a 30 s clip from imported footage; export a 10 s section |
 | 3 | Multi-select, ripple delete, slip/roll; command palette | Ripple-delete three clips and keep audio in sync |
 | 4 | Text design depth, live library previews | Build a designed lower third from presets only |
-| 5 | MCP read tools + poster render + rejection explanations | Agent writes a valid 8 s reel from a one-line brief |
+| 5 | Poster render + brief-to-storyboard on top of the delivered MCP tools | Agent writes a valid 8 s reel from a one-line brief |
 | 6 | Pen-tool masks, tracking prototype, performance pass | A title masked by a moving shape, 60 fps preview |
 
 ## Scorecard
@@ -118,7 +118,7 @@ Split the timeline into chunks, render each in a Web Worker with `OffscreenCanva
 | --- | --- | --- | --- |
 | Keyframes + curves | Medium | Low | Medium |
 | Drawn masks + tracking | High | Medium | High |
-| MCP director | Medium | Medium | Very high |
+| MCP director (server done, poster missing) | Medium | Medium | Very high |
 | Node compositor | Very high | High | High |
 | 3D camera | High | High | High |
 | Collaboration | High | High | Medium |

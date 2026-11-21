@@ -24,6 +24,7 @@ const MENUS = [
       { label: 'Load example — Glitch reel', action: 'example-reel' },
       { label: 'Load example — Motion pack (new assets)', action: 'example-pack' },
       { label: 'Load example — Effects lab', action: 'example-lab' },
+      { label: 'Load example — AI showcase', action: 'example-ai' },
     ],
   },
   {

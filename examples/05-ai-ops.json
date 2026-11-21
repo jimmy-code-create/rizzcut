@@ -1,0 +1,50 @@
+[
+  { "op": "newProject", "name": "AI showcase", "description": "Built entirely by operations: four shots, a keyed subject, graded looks, keyframed motion, titles, captions and sound.", "aspect": "16:9", "fps": 30, "duration": 16000 },
+
+  { "op": "addMedia", "kind": "image", "src": "assets/media/bg-cascade.svg", "name": "Cascade" },
+  { "op": "addMedia", "kind": "image", "src": "assets/media/bg-iris.svg", "name": "Iris" },
+  { "op": "addMedia", "kind": "image", "src": "assets/media/bg-sweep.svg", "name": "Sweep" },
+  { "op": "addMedia", "kind": "image", "src": "assets/media/bg-focus.svg", "name": "Focus" },
+  { "op": "addMedia", "kind": "image", "src": "assets/media/green-screen.svg", "name": "Green screen subject", "id": "green" },
+
+  { "op": "addTrack", "type": "video", "id": "overlay", "name": "Overlay" },
+  { "op": "addTrack", "type": "text", "id": "titles", "name": "Titles" },
+  { "op": "addTrack", "type": "audio", "id": "sound", "name": "Sound" },
+
+  { "op": "addClip", "track": "video", "media": "cascade", "at": 0, "duration": 4000, "fit": "cover", "id": "shot-1" },
+  { "op": "addClip", "track": "video", "media": "iris", "at": 4000, "duration": 4000, "fit": "cover", "id": "shot-2" },
+  { "op": "addClip", "track": "video", "media": "sweep", "at": 8000, "duration": 4000, "fit": "cover", "id": "shot-3" },
+  { "op": "addClip", "track": "video", "media": "focus", "at": 12000, "duration": 4000, "fit": "blur", "id": "shot-4" },
+
+  { "op": "addClip", "track": "overlay", "media": "green", "at": 1000, "duration": 3000, "id": "subject" },
+  { "op": "updateClip", "clipId": "subject", "patch": { "key": { "color": "#00FF00", "tolerance": 0.34, "softness": 0.18, "spill": 0.5 }, "transform": { "scale": 0.82, "y": 0.06 } } },
+  { "op": "setKeyframes", "clipId": "subject", "property": "x", "points": [{ "t": 0, "v": -0.04 }, { "t": 3000, "v": 0.04 }] },
+
+  { "op": "updateClip", "clipId": "shot-2", "patch": { "grade": { "contrast": 0.12, "saturation": 0.18, "temperature": 0.15 }, "transitionIn": { "asset": "transition/light-sweep", "duration": 500 } } },
+  { "op": "updateClip", "clipId": "shot-3", "patch": { "grade": { "contrast": 0.2, "saturation": -0.2, "hue": 18, "vignette": 0.22 }, "mask": { "shape": "ellipse", "x": 0.08, "y": 0.12, "w": 0.84, "h": 0.76, "feather": 0.08 } } },
+  { "op": "updateClip", "clipId": "shot-4", "patch": { "grade": { "blur": 6, "grain": 0.12 }, "opacity": 0.9 } },
+  { "op": "setKeyframes", "clipId": "shot-4", "property": "scale", "points": [{ "t": 0, "v": 1 }, { "t": 4000, "v": 1.12, "ease": "linear" }] },
+
+  { "op": "addClip", "track": "titles", "text": "MOTION", "at": 500, "duration": 2500, "style": { "size": 0.17, "weight": 900, "color": "#EAF2FF" }, "id": "title-1" },
+  { "op": "setAnimation", "clipId": "title-1", "asset": "text/tracking-in", "duration": 800 },
+  { "op": "addClip", "track": "titles", "text": "EDIT BY JSON", "at": 4000, "duration": 3000, "style": { "size": 0.11, "font": "mono", "weight": 600 }, "id": "title-2" },
+  { "op": "setAnimation", "clipId": "title-2", "asset": "text/typewriter", "duration": 1400 },
+  { "op": "addClip", "track": "titles", "text": "EVERY FRAME", "at": 8000, "duration": 3000, "style": { "size": 0.13, "weight": 800 }, "id": "title-3" },
+  { "op": "setAnimation", "clipId": "title-3", "asset": "text/slide-up", "duration": 700 },
+  { "op": "addClip", "track": "titles", "text": "PURE CANVAS", "at": 12000, "duration": 3400, "style": { "size": 0.12, "weight": 700 }, "id": "title-4" },
+  { "op": "setAnimation", "clipId": "title-4", "asset": "text/focus-pull", "duration": 900 },
+
+  { "op": "addCaptions", "cues": [
+    { "start": 4300, "end": 6800, "text": "Every edit here is a JSON operation." },
+    { "start": 8200, "end": 11000, "text": "Masks, keying, grading, speeds, keyframes." },
+    { "start": 12300, "end": 15200, "text": "The same file the validator and exporter read." }
+  ] },
+
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/whoosh" }, "at": 4000, "duration": 700, "volume": 0.7, "fadeOut": 200, "id": "sfx-1" },
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/hit" }, "at": 8000, "duration": 600, "volume": 0.8, "id": "sfx-2" },
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/riser", "params": { "from": 320, "to": 780 } }, "at": 12000, "duration": 1000, "volume": 0.55, "fadeOut": 400, "id": "sfx-3" },
+
+  { "op": "orderTracks", "order": ["video", "overlay", "titles", "captions", "sound"] },
+  { "op": "fitDuration" },
+  { "op": "setProject", "aspect": "16:9" }
+]

@@ -2,7 +2,7 @@
 
 A from-scratch, framework-free video editor. One JSON file describes a project; a canvas plays it live; the browser exports it. No build step, no dependencies, no downloaded media.
 
-**Status: phase 3 — a real editing surface.** The timeline format, the 24-asset library, the player/exporter and the editing surface are built. This pass adds device media import (video, photos, audio), chroma key, shape masks, blend modes, colour grading, crop/flip, speed with ramps, freeze frame, reverse, audio detach, keyframe authoring, SRT/VTT caption import, four canvas formats, export presets and a deep-blue workstation theme. Everything runs offline in the browser; the idea map is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Status: phase 3 — a real editing surface with an AI driver.** The timeline format, the 24-asset library, the player/exporter and the editing surface are built. This pass adds device media import (video, photos, audio), chroma key, shape masks, blend modes, colour grading, crop/flip, speed with ramps, freeze frame, reverse, audio detach, keyframe authoring, SRT/VTT caption import, four canvas formats, export presets and a deep-blue workstation theme. Every one of those features is also a JSON operation, so an AI drives the editor through an MCP server, a CLI or `window.motionAI` without a special mode. Everything runs offline in the browser; the idea map is in [`docs/ROADMAP.md`](docs/ROADMAP.md) and the AI guide is [`docs/AI.md`](docs/AI.md).
 
 ## Structure
 
@@ -34,6 +34,9 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  │  └─ engine.js                 # renders SFX to buffers, schedules clips, feeds the export bus
 │  ├─ export/
 │  │  └─ mediarecorder.js          # canvas + audio capture to a WebM download
+│  ├─ ai/
+│  │  ├─ ops.js                    # the 26 operations: add, cut, look, keyframe, captions
+│  │  └─ bridge.js                 # window.motionAI, attached to the live document
 │  └─ ui/
 │     ├─ shell.js                  # menus, tool rail, drawers, status bar
 │     ├─ icons.js                  # hand-drawn inline SVG icon set
@@ -64,8 +67,11 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  │  └─ sfx/                      # eight synthesized effects (four original, four new)
 │  └─ media/                       # generated SVG backdrops + your own footage/audio
 ├─ tools/
-│  ├─ selftest.mjs                 # Node checks: library integrity, examples, rejected fixtures
-│  └─ check-templates.mjs          # Node checks: every New Project template/format/duration combination
+│  ├─ selftest.mjs                 # Node checks: library, examples, rejections, all 26 operations
+│  ├─ check-templates.mjs          # Node checks: every New Project template/format/duration combination
+│  ├─ ai-core.mjs                  # shared assistant: catalog, session project, save/load, contract
+│  ├─ mcp.mjs                      # MCP server over stdio (13 tools, no dependencies)
+│  └─ ai.mjs                       # CLI: contract, assets, new, apply, describe, validate, mcp
 └─ README.md                       # this file
 ```
 
@@ -94,11 +100,39 @@ python3 -m http.server 3000
 - **Export** — choose full, 720p or 480p, a frame rate and a bitrate, then record the canvas and the audio bus for the project duration into a WebM (VP9 + Opus where supported).
 - **Formats** — 16:9, 9:16, 1:1 and 4:5. Positions are normalized, so switching keeps the layout; `fit: "blur"` fills the frame with a blurred copy behind a contained clip.
 
+## Drive it with an AI
+
+Every feature above is a JSON operation in `js/ai/ops.js` (26 of them). The same
+layer is exposed three ways, all validated by the same contract:
+
+```bash
+# CLI
+node tools/ai.mjs contract                       # operations + enums
+node tools/ai.mjs apply examples/05-ai-ops.json --out my-project.json
+node tools/ai.mjs describe my-project.json
+node tools/ai.mjs validate my-project.json
+```
+
+```json
+// MCP server (Claude Desktop, Cursor, any MCP client)
+{ "mcpServers": { "motion": { "command": "node", "args": ["tools/mcp.mjs"] } } }
+```
+
+```js
+// Browser, on the live document — undo and the inspector follow
+motionAI.apply([{ op: 'addClip', track: 'titles', text: 'Hello', at: 0, duration: 2000 }])
+motionAI.describe()
+```
+
+`get_contract` (MCP) or `node tools/ai.mjs contract` returns the whole
+vocabulary. Operations are atomic: one bad step changes nothing and is reported
+with its index. `docs/AI.md` is the guide.
+
 ## Test it
 
 ```bash
-# 1. Library integrity, schema enums, four examples, rejected fixtures, effects, caption parsing
-node tools/selftest.mjs          # 84 checks, exits non-zero on failure
+# 1. Library integrity, schema enums, five examples, rejected fixtures, effects, captions, all operations
+node tools/selftest.mjs          # 98 checks, exits non-zero on failure
 
 # 2. Every template × format × frame rate × duration × sound option
 node tools/check-templates.mjs   # 1440 timelines, all accepted by validateProject
@@ -111,7 +145,8 @@ npx --yes ajv-cli@5 validate --spec=draft2020 \
   -d examples/01-promo-16x9.json \
   -d examples/02-reel-9x16.json \
   -d examples/03-motion-pack.json \
-  -d examples/04-effects-lab.json
+  -d examples/04-effects-lab.json \
+  -d examples/05-ai-showcase.json
 ```
 
 In the browser:
@@ -120,6 +155,7 @@ In the browser:
 - **test.html** — 129 checks over the 24 asset files, a contact sheet of every text preset at 30 / 60 / 95 % of its window, every transition at its midpoint, and a button that synthesizes each SFX. The file count in the repo is the proof that no audio sample exists.
 - **index.html → File → Load example — Motion pack** — a 12 s reel that exercises all eight new text/transition assets, the four new sounds, and the generated image path.
 - **index.html → File → Load example — Effects lab** — a 12 s tour where a chroma-keyed subject sits over generated backdrops, a shape mask and two blend modes share the screen, and one clip is cropped, flipped and graded.
+- **index.html → File → Load example — AI showcase** — the 16 s project that `examples/05-ai-ops.json` builds operation by operation: four graded shots, a keyed subject, animated titles, captions and sound.
 
 Verified in the browser: template previews, all four New Project templates, creating a 9:16 8 s social reel, adding/splitting/duplicating/deleting clips, inspector text edits and every text field, type presets, image transitions, audio fades and parameters, keyframe clearing, undo/redo, library asset application (including Word Cascade and Chime), drag clamping against a neighbour's transition allowance, all four new transition midpoints over generated backdrops, Save → Open round-trip, rejection of invalid JSON without dropping the open project, focus trapping in the New Project dialog, and a 12 s image + audio export (`motion-pack.webm`, 3.0 MB, `video/webm;codecs=vp9,opus`). Mobile was audited at 432, 390, 360 and 320 px including drawers, touch dragging, sticky library details and the New Project dialog. Not verified: audio was not monitored by ear, real iOS Safari was not available, and video import still has no sample footage.
 
@@ -138,7 +174,7 @@ The editor is checked as a product, not only as a schema. Menus, panel collapse,
 
 - Plain HTML, CSS and JavaScript. No frameworks, no bundler, no runtime dependencies.
 - Everything visual and audible is generated by our own code. No downloaded images, footage, fonts or samples.
-- The JSON is the single source of truth: the renderer reads it, the validator refuses it when it is wrong, and the MCP server will write it.
+- The JSON is the single source of truth: the renderer reads it, the validator refuses it when it is wrong, and the MCP server writes it.
 
 ## The second pack
 

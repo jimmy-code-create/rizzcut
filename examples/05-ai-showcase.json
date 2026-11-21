@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 1,
+  "id": "ai-showcase",
+  "name": "AI showcase",
+  "description": "Built entirely by operations: four shots, a keyed subject, graded looks, keyframed motion, titles, captions and sound.",
+  "canvas": {
+    "aspect": "16:9",
+    "fps": 30,
+    "background": "#060A13"
+  },
+  "duration": 16000,
+  "media": [
+    {
+      "id": "cascade",
+      "kind": "image",
+      "src": "assets/media/bg-cascade.svg",
+      "name": "Cascade"
+    },
+    {
+      "id": "iris",
+      "kind": "image",
+      "src": "assets/media/bg-iris.svg",
+      "name": "Iris"
+    },
+    {
+      "id": "sweep",
+      "kind": "image",
+      "src": "assets/media/bg-sweep.svg",
+      "name": "Sweep"
+    },
+    {
+      "id": "focus",
+      "kind": "image",
+      "src": "assets/media/bg-focus.svg",
+      "name": "Focus"
+    },
+    {
+      "id": "green",
+      "kind": "image",
+      "src": "assets/media/green-screen.svg",
+      "name": "Green screen subject"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "video",
+      "type": "video",
+      "name": "Video",
+      "clips": [
+        {
+          "id": "shot-1",
+          "type": "image",
+          "start": 0,
+          "duration": 4000,
+          "media": "cascade",
+          "fit": "cover"
+        },
+        {
+          "id": "shot-2",
+          "type": "image",
+          "start": 4000,
+          "duration": 4000,
+          "media": "iris",
+          "fit": "cover",
+          "grade": {
+            "contrast": 0.12,
+            "saturation": 0.18,
+            "temperature": 0.15
+          },
+          "transitionIn": {
+            "asset": "transition/light-sweep",
+            "duration": 500
+          }
+        },
+        {
+          "id": "shot-3",
+          "type": "image",
+          "start": 8000,
+          "duration": 4000,
+          "media": "sweep",
+          "fit": "cover",
+          "grade": {
+            "contrast": 0.2,
+            "saturation": -0.2,
+            "hue": 18,
+            "vignette": 0.22
+          },
+          "mask": {
+            "shape": "ellipse",
+            "x": 0.08,
+            "y": 0.12,
+            "w": 0.84,
+            "h": 0.76,
+            "feather": 0.08
+          }
+        },
+        {
+          "id": "shot-4",
+          "type": "image",
+          "start": 12000,
+          "duration": 4000,
+          "media": "focus",
+          "fit": "blur",
+          "grade": {
+            "blur": 6,
+            "grain": 0.12
+          },
+          "opacity": 0.9,
+          "keyframes": {
+            "scale": [
+              {
+                "t": 0,
+                "v": 1
+              },
+              {
+                "t": 4000,
+                "v": 1.12,
+                "ease": "linear"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "overlay",
+      "type": "video",
+      "name": "Overlay",
+      "clips": [
+        {
+          "id": "subject",
+          "type": "image",
+          "start": 1000,
+          "duration": 3000,
+          "media": "green",
+          "key": {
+            "color": "#00FF00",
+            "tolerance": 0.34,
+            "softness": 0.18,
+            "spill": 0.5
+          },
+          "transform": {
+            "scale": 0.82,
+            "y": 0.06
+          },
+          "keyframes": {
+            "x": [
+              {
+                "t": 0,
+                "v": -0.04
+              },
+              {
+                "t": 3000,
+                "v": 0.04
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "titles",
+      "type": "text",
+      "name": "Titles",
+      "clips": [
+        {
+          "id": "title-1",
+          "type": "text",
+          "start": 500,
+          "duration": 2500,
+          "text": "MOTION",
+          "style": {
+            "font": "sans",
+            "size": 0.17,
+            "weight": 900,
+            "color": "#EAF2FF",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 0.86,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/tracking-in",
+            "duration": 800
+          }
+        },
+        {
+          "id": "title-2",
+          "type": "text",
+          "start": 4000,
+          "duration": 3000,
+          "text": "EDIT BY JSON",
+          "style": {
+            "font": "mono",
+            "size": 0.11,
+            "weight": 600,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 0.86,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/typewriter",
+            "duration": 1400
+          }
+        },
+        {
+          "id": "title-3",
+          "type": "text",
+          "start": 8000,
+          "duration": 3000,
+          "text": "EVERY FRAME",
+          "style": {
+            "font": "sans",
+            "size": 0.13,
+            "weight": 800,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 0.86,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/slide-up",
+            "duration": 700
+          }
+        },
+        {
+          "id": "title-4",
+          "type": "text",
+          "start": 12000,
+          "duration": 3400,
+          "text": "PURE CANVAS",
+          "style": {
+            "font": "sans",
+            "size": 0.12,
+            "weight": 700,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 0.86,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/focus-pull",
+            "duration": 900
+          }
+        }
+      ]
+    },
+    {
+      "id": "captions",
+      "type": "text",
+      "name": "Captions",
+      "clips": [
+        {
+          "id": "cue",
+          "type": "text",
+          "start": 4300,
+          "duration": 2500,
+          "text": "Every edit here is a JSON operation.",
+          "style": {
+            "font": "sans",
+            "size": 0.05,
+            "weight": 600,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.2
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.88,
+            "width": 0.9,
+            "valign": "middle"
+          }
+        },
+        {
+          "id": "cue-2",
+          "type": "text",
+          "start": 8200,
+          "duration": 2800,
+          "text": "Masks, keying, grading, speeds, keyframes.",
+          "style": {
+            "font": "sans",
+            "size": 0.05,
+            "weight": 600,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.2
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.88,
+            "width": 0.9,
+            "valign": "middle"
+          }
+        },
+        {
+          "id": "cue-3",
+          "type": "text",
+          "start": 12300,
+          "duration": 2900,
+          "text": "The same file the validator and exporter read.",
+          "style": {
+            "font": "sans",
+            "size": 0.05,
+            "weight": 600,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.2
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.88,
+            "width": 0.9,
+            "valign": "middle"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "name": "Sound",
+      "clips": [
+        {
+          "id": "sfx-1",
+          "type": "audio",
+          "start": 4000,
+          "duration": 700,
+          "sound": {
+            "asset": "sfx/whoosh"
+          },
+          "volume": 0.7,
+          "fadeOut": 200
+        },
+        {
+          "id": "sfx-2",
+          "type": "audio",
+          "start": 8000,
+          "duration": 600,
+          "sound": {
+            "asset": "sfx/hit"
+          },
+          "volume": 0.8
+        },
+        {
+          "id": "sfx-3",
+          "type": "audio",
+          "start": 12000,
+          "duration": 1000,
+          "sound": {
+            "asset": "sfx/riser",
+            "params": {
+              "from": 320,
+              "to": 780
+            }
+          },
+          "volume": 0.55,
+          "fadeOut": 400
+        }
+      ]
+    }
+  ]
+}
