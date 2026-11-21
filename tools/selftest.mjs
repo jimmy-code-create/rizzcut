@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { catalogFromAssets, formatValidation, validateProject } from '../js/timeline/validate.js';
+import { parseCaptions, timeToMs } from '../js/ui/captions-dialog.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async (relative) => JSON.parse(await readFile(path.join(root, relative), 'utf8'));
@@ -93,6 +94,7 @@ const exampleFiles = [
   'examples/01-promo-16x9.json',
   'examples/02-reel-9x16.json',
   'examples/03-motion-pack.json',
+  'examples/04-effects-lab.json',
 ];
 const examples = new Map();
 for (const file of exampleFiles) {
@@ -154,6 +156,60 @@ rejects('an overlapping clip with no transition', (p) => {
 rejects('a parameter of the wrong type', (p) => {
   p.tracks[1].clips[0].sound.params.pitch = 'high';
 }, 'must be a number');
+
+/* -------------------------------------------------------------------------- */
+console.log('\nClip effects');
+/* -------------------------------------------------------------------------- */
+
+const effectProject = clone();
+const hero = effectProject.tracks[0].clips[0];
+hero.grade = { contrast: 0.2, saturation: -0.2, temperature: 0.3, vignette: 0.2, grain: 0.1, hue: 8 };
+hero.mask = { shape: 'rect', x: 0, y: 0, w: 0.5, h: 1, feather: 0.05 };
+hero.blend = 'screen';
+hero.crop = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+hero.flip = 'horizontal';
+hero.key = { color: '#00FF00', tolerance: 0.3, softness: 0.1, spill: 0.4 };
+hero.keyframes = { ...(hero.keyframes ?? {}), rotate: [{ t: 0, v: 0 }, { t: 600, v: 45, ease: 'easeOut' }] };
+const effectsResult = validateProject(effectProject, catalog);
+expect('a clip with crop, grade, mask, key and blend validates', effectsResult.ok, formatValidation(effectsResult, 4).join(' | '));
+
+rejects('a crop that leaves the source', (p) => {
+  p.tracks[0].clips[0].crop = { x: 0.7, y: 0, w: 0.5, h: 0.5 };
+}, 'x + w must not exceed 1');
+
+rejects('an unknown grade property', (p) => {
+  p.tracks[0].clips[0].grade = { exposure: 1 };
+}, 'unknown grade property');
+
+rejects('a mask with two points', (p) => {
+  p.tracks[0].clips[0].mask = { shape: 'polygon', x: 0, y: 0, w: 1, h: 1, points: [[0, 0], [1, 1]] };
+}, '3 to 16');
+
+rejects('a blend mode that does not exist', (p) => {
+  p.tracks[0].clips[0].blend = 'vivid';
+}, 'must be one of');
+
+rejects('a keyframe for a property that cannot animate', (p) => {
+  p.tracks[0].clips[0].keyframes.blur = [{ t: 0, v: 4 }];
+}, 'unknown keyframe property');
+
+const speedProject = clone();
+speedProject.tracks[0].clips[0].keyframes = { speed: [{ t: 0, v: 0.5 }, { t: 900, v: 2 }] };
+expect('a speed ramp validates', validateProject(speedProject, catalog).ok);
+
+/* -------------------------------------------------------------------------- */
+console.log('\nCaptions');
+/* -------------------------------------------------------------------------- */
+
+const srt = '1\n00:00:01,000 --> 00:00:03,500\nHello there\n\n2\n00:00:04,000 --> 00:00:06,000\nSecond <i>line</i>\n';
+const cues = parseCaptions(srt);
+expect('parses two SRT cues', cues.length === 2, JSON.stringify(cues));
+expect('cue times are milliseconds', cues[0]?.start === 1000 && cues[0]?.end === 3500, JSON.stringify(cues[0]));
+expect('cue markup is stripped', cues[1]?.text === 'Second line', cues[1]?.text);
+const vttCues = parseCaptions('WEBVTT\n\n00:01.000 --> 00:02.500 align:middle\nShort form\n');
+expect('parses WebVTT mm:ss.mmm with settings', vttCues.length === 1 && vttCues[0].start === 1000 && vttCues[0].end === 2500, JSON.stringify(vttCues));
+expect('timeToMs understands hours', timeToMs('01:02:03,250') === 3723250, String(timeToMs('01:02:03,250')));
+expect('a file with no cues parses to nothing', parseCaptions('just some words').length === 0);
 
 /* -------------------------------------------------------------------------- */
 console.log(`\n${failures === 0 ? 'All checks passed.' : `${failures} check(s) failed.`}\n`);

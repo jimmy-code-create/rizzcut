@@ -77,12 +77,34 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 | Fix unnamed icon buttons | Add Text/Sound and mute now have explicit accessible names |
 | Fix modal focus escape | Tab cycles inside New Project; Escape closes and restores focus to the opener |
 
+## Step 7 — Full editing surface (done)
+
+| Task | How it was verified |
+| --- | --- |
+| Import device media | Generated a PNG and a recorded WebM in the page, dropped both through the real file input: bin lists them, they land on the timeline, and the preview draws them |
+| Relink and offline media | Opened a project whose `src` is `local://holiday.mp4`: the canvas draws a MEDIA OFFLINE card, the bin marks the item offline and offers Relink |
+| Chroma key | Effects-lab example: sampled the canvas and found zero green pixels left on a keyed subject over generated backdrops |
+| Masks and blend | Left-half mask on a backdrop changed the right-half pixels from 34 to 11 mean luma while the left stayed at 28; `screen` and `soft-light` clips render against lower tracks |
+| Colour, crop, flip | Applied Warm film and crop/flip presets; validator accepts them and the renderer draws the cropped, graded result |
+| Speed, freeze, reverse | Imported a video, set 2×, split with Freeze frame and set Reverse: clip count and effect badges update and the renderer seeks to the computed source time |
+| Keyframe authoring | Added a keyframe at the playhead, confirmed the diamond appears on the clip and the list shows its time and value |
+| Caption import | Pasted a three-cue SRT: dialog reports 3 cues, importing creates a Captions track with three timed text clips |
+| Captions parser correctness | `tools/selftest.mjs` parses SRT and WebVTT fixtures, including cue settings and hour timestamps |
+| Export presets | Exported the promo at 480p / Small: `promo-aurora.webm`, 0.8 MB, `video/webm;codecs=vp9,opus` |
+| Four canvas formats | `tools/check-templates.mjs` builds 1440 template combinations across 16:9, 9:16, 1:1 and 4:5, all valid |
+| Blue workstation theme | Full token pass plus hardcoded colours; audited at 1440 px and 432/390 px with no horizontal overflow |
+
 ## Known limits
 
 - Export is realtime capture (`MediaRecorder`), so a 10 s project takes 10 s to record and its quality is whatever the browser encodes. A WebCodecs path would be faster than realtime and is the natural upgrade.
-- Video and image clips are implemented (`fit`, `trimStart`, `speed`, `transform`). The image path is now exercised by the generated SVG backdrops; video is still untested because no footage exists in the repo.
-- Canvas resolution is fixed by aspect: 16:9 is 1920×1080 and 9:16 is 1080×1920. There is no custom resolution option.
-- Keyframes are read and preserved, and the inspector can clear them, but there is no keyframe editor; new keyframes are authored in JSON.
+- Video import is exercised with a clip recorded in the page by `MediaRecorder`, not with real camera footage. Codec support still depends on what the browser can decode.
+- Reversed video is stepped frame by frame rather than played smoothly, because Chromium cannot play a video backwards. Export and scrubbing are exact; live playback of a reversed clip is not smooth.
+- Chroma key processes pixels at half the canvas resolution: full 1080p keying is roughly ten times slower and would not hold 30 fps in JavaScript. Edges are scaled back up, so fine hair detail is soft.
+- Masks are shapes only. There is no pen-tool mask editor and no motion tracking; polygon points are edited in JSON, not on the canvas.
+- Keyframes are per property and authored in the inspector or JSON. There is no bezier curve editor and no keyframe lane with draggable points.
+- Canvas resolution follows the aspect preset (1920×1080, 1080×1920, 1080×1080, 1080×1350). Export can scale down but there is no custom resolution.
+- Imported media lives in the browser session. The JSON references `local://<name>` and needs a relink after reopening; there is no IndexedDB cache yet.
+- No AI model runs here: no speech-to-text, no generative video, no learned background removal. Captions are imported and keying is a real chroma key, by design.
 - The editing surface has no multi-select, track reordering, collapsing or nesting. Audio clip overlaps are packed into stacked lanes rather than separate tracks.
 - Undo history is in-memory only; saving writes a JSON download and does not persist to local storage.
 - Audio was not listened to during verification; export success is measured by file type and size, not by ear. A 12 s image + audio export produced `motion-pack.webm`, 3.0 MB, `video/webm;codecs=vp9,opus`.

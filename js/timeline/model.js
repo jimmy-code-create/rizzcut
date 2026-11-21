@@ -130,6 +130,53 @@ export function sampleClipProps(clip, localMs) {
   };
 }
 
+/** Playback rate of a video clip at `localMs`, including a speed ramp. */
+export function clipSpeedAt(clip, localMs) {
+  const base = clip.speed ?? 1;
+  const list = clip.keyframes?.speed;
+  if (!Array.isArray(list) || list.length === 0) return base;
+  return clamp(sampleKeyframes(list, localMs, base), 0.1, 8);
+}
+
+/**
+ * How far into the source a clip has advanced at `localMs`, in ms. A constant
+ * speed is a single multiplication; a speed ramp is integrated in 20 ms steps so
+ * a 2x-then-0.5x curve still lands on the same frame every time it is asked.
+ * The total is cached on the compiled clip, which is rebuilt whenever the JSON
+ * changes.
+ */
+export function sourceOffsetAt(clip, localMs) {
+  const local = clamp(localMs, 0, clip.duration);
+  const list = clip.keyframes?.speed;
+  if (!Array.isArray(list) || list.length === 0) return local * (clip.speed ?? 1);
+
+  const step = 20;
+  let advanced = 0;
+  for (let t = 0; t < local; t += step) {
+    const span = Math.min(step, local - t);
+    advanced += clipSpeedAt(clip, t + span / 2) * span;
+  }
+  return advanced;
+}
+
+function totalSourceOffset(clip) {
+  if (clip._sourceOffset === undefined) clip._sourceOffset = sourceOffsetAt(clip, clip.duration);
+  return clip._sourceOffset;
+}
+
+/**
+ * Source position (ms from the start of the file) for a video clip at `localMs`.
+ * Handles trim, speed ramps, reverse and freeze in one place so the renderer,
+ * the poster frame and the exporter can never disagree.
+ */
+export function sourceTimeAt(clip, localMs) {
+  const trim = clip.trimStart ?? 0;
+  if (clip.freeze) return trim;
+  const offset = sourceOffsetAt(clip, clamp(localMs, 0, clip.duration));
+  const advanced = clip.reverse ? totalSourceOffset(clip) - offset : offset;
+  return trim + advanced;
+}
+
 /** Clips live at time `t` (start inclusive, end exclusive). */
 export function clipsAt(track, t) {
   return track.clips.filter((clip) => t >= clip.start && t < clip.end);

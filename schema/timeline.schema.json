@@ -58,8 +58,8 @@
       "required": ["aspect", "fps", "background"],
       "properties": {
         "aspect": {
-          "enum": ["16:9", "9:16"],
-          "description": "16:9 renders at 1920x1080, 9:16 renders at 1080x1920."
+          "enum": ["16:9", "9:16", "1:1", "4:5"],
+          "description": "16:9 renders at 1920x1080, 9:16 at 1080x1920, 1:1 at 1080x1080, 4:5 at 1080x1350."
         },
         "fps": { "enum": [24, 25, 30, 50, 60] },
         "background": { "$ref": "#/$defs/color", "description": "Canvas fill behind every track." }
@@ -80,7 +80,9 @@
           "description": "Relative path inside assets/media/ or an absolute https URL."
         },
         "name": { "type": "string", "maxLength": 120 },
-        "duration": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "Optional known source length in ms." }
+        "duration": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "Optional known source length in ms." },
+        "width": { "type": "integer", "minimum": 1, "description": "Known source width in pixels, for imported images and video." },
+        "height": { "type": "integer", "minimum": 1 }
       }
     },
 
@@ -166,14 +168,93 @@
     "keyframes": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Animatable properties. opacity and volume are 0..1; x and y are offsets in canvas fractions; scale is a multiplier; rotate is degrees.",
+      "description": "Animatable properties. opacity and volume are 0..1; x and y are offsets in canvas fractions; scale is a multiplier; rotate is degrees; speed is a playback rate for video clips (a speed ramp).",
       "properties": {
         "opacity": { "$ref": "#/$defs/keyframeList" },
         "volume": { "$ref": "#/$defs/keyframeList" },
         "x": { "$ref": "#/$defs/keyframeList" },
         "y": { "$ref": "#/$defs/keyframeList" },
         "scale": { "$ref": "#/$defs/keyframeList" },
-        "rotate": { "$ref": "#/$defs/keyframeList" }
+        "rotate": { "$ref": "#/$defs/keyframeList" },
+        "speed": { "$ref": "#/$defs/keyframeList" }
+      }
+    },
+
+    "visualEffects": {
+      "type": "object",
+      "description": "Optional look and compositing properties shared by every visual clip.",
+      "properties": {
+        "crop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "w", "h"],
+          "description": "Sub-rectangle of the source, in fractions of its own width and height.",
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 },
+            "w": { "type": "number", "minimum": 0.02, "maximum": 1 },
+            "h": { "type": "number", "minimum": 0.02, "maximum": 1 }
+          }
+        },
+        "flip": { "enum": ["none", "horizontal", "vertical", "both"] },
+        "blend": {
+          "enum": ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"],
+          "description": "Composites this clip against the tracks underneath it."
+        },
+        "grade": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Colour grading. brightness/contrast/saturation/temperature are -1..1, hue is -180..180 degrees, vignette and grain are 0..1, blur is 0..40 px.",
+          "properties": {
+            "brightness": { "type": "number", "minimum": -1, "maximum": 1 },
+            "contrast": { "type": "number", "minimum": -1, "maximum": 1 },
+            "saturation": { "type": "number", "minimum": -1, "maximum": 1 },
+            "temperature": { "type": "number", "minimum": -1, "maximum": 1 },
+            "hue": { "type": "number", "minimum": -180, "maximum": 180 },
+            "vignette": { "type": "number", "minimum": 0, "maximum": 1 },
+            "blur": { "type": "number", "minimum": 0, "maximum": 40 },
+            "grain": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "mask": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "x", "y", "w", "h"],
+          "description": "Keeps the clip inside a shape. Coordinates are canvas fractions.",
+          "properties": {
+            "shape": { "enum": ["rect", "ellipse", "triangle", "polygon"] },
+            "x": { "type": "number", "minimum": -0.5, "maximum": 1.5 },
+            "y": { "type": "number", "minimum": -0.5, "maximum": 1.5 },
+            "w": { "type": "number", "minimum": 0.01, "maximum": 2 },
+            "h": { "type": "number", "minimum": 0.01, "maximum": 2 },
+            "feather": { "type": "number", "minimum": 0, "maximum": 0.5 },
+            "rotate": { "type": "number", "minimum": -180, "maximum": 180 },
+            "invert": { "type": "boolean" },
+            "points": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 16,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "number", "minimum": -0.5, "maximum": 1.5 }
+              }
+            }
+          }
+        },
+        "key": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color"],
+          "description": "Chroma key: removes the chosen screen colour.",
+          "properties": {
+            "color": { "$ref": "#/$defs/color" },
+            "tolerance": { "type": "number", "minimum": 0, "maximum": 1 },
+            "softness": { "type": "number", "minimum": 0, "maximum": 1 },
+            "spill": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
       }
     },
 
@@ -235,7 +316,7 @@
 
     "videoClip": {
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/clipBase" }],
+      "allOf": [{ "$ref": "#/$defs/clipBase" }, { "$ref": "#/$defs/visualEffects" }],
       "unevaluatedProperties": false,
       "required": ["type", "media"],
       "properties": {
@@ -243,27 +324,29 @@
         "media": { "$ref": "#/$defs/id", "description": "media[].id of a kind:video item." },
         "trimStart": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "How far into the source to begin, in ms. Defaults to 0." },
         "speed": { "type": "number", "minimum": 0.25, "maximum": 4, "description": "Playback rate. Defaults to 1." },
-        "fit": { "enum": ["cover", "contain", "stretch"], "description": "Defaults to cover." },
+        "fit": { "enum": ["cover", "contain", "stretch", "blur"], "description": "Defaults to cover. blur fills the frame with a blurred copy behind a contained clip." },
         "loop": { "type": "boolean" },
-        "muted": { "type": "boolean" }
+        "muted": { "type": "boolean" },
+        "freeze": { "type": "boolean", "description": "Hold the frame at trimStart for the whole clip." },
+        "reverse": { "type": "boolean", "description": "Play the source backwards. Stepped frame by frame, since browsers cannot play a video in reverse." }
       }
     },
 
     "imageClip": {
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/clipBase" }],
+      "allOf": [{ "$ref": "#/$defs/clipBase" }, { "$ref": "#/$defs/visualEffects" }],
       "unevaluatedProperties": false,
       "required": ["type", "media"],
       "properties": {
         "type": { "const": "image" },
         "media": { "$ref": "#/$defs/id", "description": "media[].id of a kind:image item." },
-        "fit": { "enum": ["cover", "contain", "stretch"], "description": "Defaults to cover." }
+        "fit": { "enum": ["cover", "contain", "stretch", "blur"], "description": "Defaults to cover." }
       }
     },
 
     "textClip": {
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/clipBase" }],
+      "allOf": [{ "$ref": "#/$defs/clipBase" }, { "$ref": "#/$defs/visualEffects" }],
       "unevaluatedProperties": false,
       "required": ["type", "text", "style", "box"],
       "properties": {
@@ -305,7 +388,9 @@
         },
         "volume": { "type": "number", "minimum": 0, "maximum": 2 },
         "fadeIn": { "type": "integer", "minimum": 0, "maximum": 10000 },
-        "fadeOut": { "type": "integer", "minimum": 0, "maximum": 10000 }
+        "fadeOut": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "trimStart": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "How far into an imported audio file to begin, in ms." },
+        "muted": { "type": "boolean" }
       }
     }
   }

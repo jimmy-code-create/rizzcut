@@ -5,6 +5,7 @@
  */
 
 import { compileProject } from '../timeline/model.js';
+import { CANVAS_SIZES } from '../timeline/validate.js';
 import { createRenderer } from '../render/renderer.js';
 import { BACKGROUNDS, DURATION_PRESETS, TEMPLATES, buildProject } from '../project/templates.js';
 
@@ -58,13 +59,18 @@ export function createProjectDialog({ root, library, onCreate }) {
 
   function buildStaticControls() {
     els.aspect.replaceChildren();
-    for (const [value, label] of [['16:9', 'Landscape'], ['9:16', 'Vertical']]) {
+    for (const [value, label, dims] of [
+      ['16:9', 'Landscape', '1920 × 1080'],
+      ['9:16', 'Vertical', '1080 × 1920'],
+      ['1:1', 'Square', '1080 × 1080'],
+      ['4:5', 'Portrait', '1080 × 1350'],
+    ]) {
       const button = el('button', 'seg__btn np-aspect');
       button.type = 'button';
       button.dataset.aspect = value;
       const glyph = el('span', 'np-aspect__glyph');
       glyph.dataset.aspect = value;
-      button.append(glyph, el('span', null, label), el('span', 'np-aspect__dim', value === '16:9' ? '1920 × 1080' : '1080 × 1920'));
+      button.append(glyph, el('span', null, label), el('span', 'np-aspect__dim', dims));
       button.addEventListener('click', () => {
         state.aspect = value;
         sync();
@@ -172,7 +178,8 @@ export function createProjectDialog({ root, library, onCreate }) {
         (sum, track) => sum + track.clips.filter((clip) => clip.type === 'audio').length,
         0,
       );
-      const size = project.canvas.aspect === '9:16' ? '1080 × 1920' : '1920 × 1080';
+      const dims = CANVAS_SIZES[project.canvas.aspect] ?? CANVAS_SIZES['16:9'];
+      const size = `${dims.width} × ${dims.height}`;
       els.meta.textContent = `${size} · ${project.canvas.fps} fps · ${(project.duration / 1000).toFixed(2)} s`;
       els.summary.textContent = `${textCount} title card${textCount === 1 ? '' : 's'} · ${soundCount} sound cue${soundCount === 1 ? '' : 's'} · ${project.tracks.length} tracks`;
     });

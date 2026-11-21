@@ -8,7 +8,10 @@ import { AudioEngine } from './audio/engine.js';
 import { downloadBlob, exportProject } from './export/mediarecorder.js';
 import { createRenderer } from './render/renderer.js';
 import { createDocument } from './project/doc.js';
+import { createMediaRegistry } from './project/media.js';
 import { loadLibrary } from './timeline/library.js';
+import { createCaptionsDialog } from './ui/captions-dialog.js';
+import { createExportDialog } from './ui/export-dialog.js';
 import { createInspector } from './ui/inspector.js';
 import { createMediaPanel } from './ui/media-panel.js';
 import { createProjectDialog } from './ui/project-dialog.js';
@@ -21,6 +24,7 @@ const EXAMPLES = {
   promo: 'examples/01-promo-16x9.json',
   reel: 'examples/02-reel-9x16.json',
   pack: 'examples/03-motion-pack.json',
+  lab: 'examples/04-effects-lab.json',
 };
 
 const els = {
@@ -58,16 +62,22 @@ const els = {
   stageEl: document.getElementById('stage'),
 };
 
+const registry = createMediaRegistry();
+
 const state = {
   library: null,
   doc: null,
   shell: null,
   media: null,
   dialog: null,
+  exportDialog: null,
+  captionsDialog: null,
   renderer: null,
   transport: null,
   timeline: null,
-  audio: new AudioEngine(),
+  registry,
+  pendingRelink: null,
+  audio: new AudioEngine((item) => registry.srcFor(item)),
   lastModel: null,
   time: 0,
   playing: false,
@@ -197,7 +207,7 @@ function renderAll() {
   if (model !== state.lastModel) {
     state.lastModel = model;
     state.renderer?.dispose();
-    state.renderer = createRenderer(els.preview, model);
+    state.renderer = createRenderer(els.preview, model, { resolveSrc: (item) => registry.srcFor(item) });
     state.transport?.setDuration(model.duration);
     state.time = Math.min(state.time, model.duration);
     fitMonitor();
@@ -448,7 +458,14 @@ function openNewProject() {
 /* export                                                                     */
 /* -------------------------------------------------------------------------- */
 
-async function handleExport() {
+function handleExport() {
+  const model = state.doc?.model;
+  if (!model || state.exporting) return;
+  pause();
+  state.exportDialog?.open(model);
+}
+
+async function runExport({ scale = 1, fps = null, bitrate = 12_000_000 } = {}) {
   const model = state.doc?.model;
   if (!model || !state.renderer || state.exporting) return;
 
@@ -464,6 +481,9 @@ async function handleExport() {
       model,
       renderer: state.renderer,
       audio: state.audio,
+      scale,
+      fps,
+      bitrate,
       onPhase: (text) => setStatus(text, 'busy'),
       onProgress: (progress) => {
         const percent = Math.round(progress * 100);
@@ -487,6 +507,63 @@ async function handleExport() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* media                                                                      */
+/* -------------------------------------------------------------------------- */
+
+async function importMedia(files) {
+  const list = [...files].filter(Boolean);
+  if (!list.length || !state.doc?.raw) return;
+  setStatus(`Reading ${list.length} file${list.length === 1 ? '' : 's'}…`, 'busy');
+
+  const { items, skipped } = await registry.importFiles(list);
+  if (!items.length) {
+    setStatus(`Nothing importable in that drop${skipped.length ? ` (${skipped.join(', ')})` : ''}`, 'warn');
+    return;
+  }
+
+  const added = state.doc.addMedia(items);
+  if (!added.ok) {
+    setStatus(`Could not add media — ${added.message}`, 'error');
+    return;
+  }
+
+  // Put what was dropped straight on the timeline: an import that then needs a
+  // second click in the bin is not the easy path.
+  let placed = 0;
+  for (const item of items) {
+    const result = state.doc.addMediaClip(item.id, state.time);
+    if (result.ok) placed += 1;
+  }
+  state.media?.setTab('project');
+  els.tabProject.classList.add('is-active');
+  els.tabLibrary.classList.remove('is-active');
+  els.tabProject.setAttribute('aria-selected', 'true');
+  els.tabLibrary.setAttribute('aria-selected', 'false');
+
+  const note = skipped.length ? ` · skipped ${skipped.join(', ')}` : '';
+  const placement = placed === items.length
+    ? `${placed} on the timeline`
+    : placed > 0
+      ? `${placed} on the timeline, the rest in the bin (no room at the playhead)`
+      : 'in the bin only — no room at the playhead, click one to place it';
+  setStatus(`Imported ${items.length} file${items.length === 1 ? '' : 's'} · ${placement}${note}`, 'ok');
+}
+
+async function relinkMedia(mediaId, file) {
+  if (!file) return;
+  const result = await registry.relink(mediaId, file);
+  if (!result.ok) {
+    setStatus(result.message, 'error');
+    return;
+  }
+  state.audio.mediaBuffers.clear();
+  state.renderer?.invalidateMedia();
+  paintFrame(state.time, false);
+  state.media?.refresh({ project: state.doc.raw, model: state.doc.model, selection: state.doc.selection });
+  setStatus(`Relinked ${file.name}`, 'ok');
+}
+
+/* -------------------------------------------------------------------------- */
 /* actions                                                                    */
 /* -------------------------------------------------------------------------- */
 
@@ -497,6 +574,7 @@ const actions = {
   'example-promo': () => loadExample('promo'),
   'example-reel': () => loadExample('reel'),
   'example-pack': () => loadExample('pack'),
+  'example-lab': () => loadExample('lab'),
   export: handleExport,
   undo: () => {
     if (state.doc?.undo()) setStatus('Undo', 'ok');
@@ -506,6 +584,26 @@ const actions = {
   },
   'add-text': addText,
   'add-sound': addSound,
+  'import-media': () => state.mediaInput?.click(),
+  'import-captions': () => state.captionsDialog?.open(),
+  freeze: () => {
+    const selection = state.doc?.selection;
+    if (!selection) return setStatus('Select a video clip to freeze', 'warn');
+    const result = state.doc.freezeFrame(selection.clip.id, state.time);
+    setStatus(result.ok ? 'Frame frozen' : result.message, result.ok ? 'ok' : 'error');
+  },
+  reverse: () => {
+    const selection = state.doc?.selection;
+    if (!selection) return setStatus('Select a video clip to reverse', 'warn');
+    const result = state.doc.reverseClip(selection.clip.id);
+    setStatus(result.ok ? 'Direction changed' : result.message, result.ok ? 'ok' : 'error');
+  },
+  'detach-audio': () => {
+    const selection = state.doc?.selection;
+    if (!selection) return setStatus('Select a video clip first', 'warn');
+    const result = state.doc.detachAudio(selection.clip.id);
+    setStatus(result.ok ? 'Audio detached to its own clip' : result.message, result.ok ? 'ok' : 'error');
+  },
   split: splitSelection,
   duplicate: duplicateSelection,
   delete: deleteSelection,
@@ -650,10 +748,75 @@ function bindChrome() {
     els.fileInput.value = '';
   });
 
+  const mediaInput = document.createElement('input');
+  mediaInput.type = 'file';
+  mediaInput.accept = 'video/*,image/*,audio/*';
+  mediaInput.multiple = true;
+  mediaInput.hidden = true;
+  mediaInput.setAttribute('aria-label', 'Import video, photo or audio');
+  document.body.append(mediaInput);
+  mediaInput.addEventListener('change', async () => {
+    const files = [...(mediaInput.files ?? [])];
+    mediaInput.value = '';
+    await importMedia(files);
+  });
+  state.mediaInput = mediaInput;
+
+  const relinkInput = document.createElement('input');
+  relinkInput.type = 'file';
+  relinkInput.accept = 'video/*,image/*,audio/*';
+  relinkInput.hidden = true;
+  relinkInput.setAttribute('aria-label', 'Relink media file');
+  document.body.append(relinkInput);
+  relinkInput.addEventListener('change', async () => {
+    const [file] = [...(relinkInput.files ?? [])];
+    const mediaId = state.pendingRelink;
+    relinkInput.value = '';
+    state.pendingRelink = null;
+    if (mediaId && file) await relinkMedia(mediaId, file);
+  });
+  state.relinkInput = relinkInput;
+
+  let dropDepth = 0;
+  window.addEventListener('dragenter', (event) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    dropDepth += 1;
+    document.body.classList.add('is-dropping');
+  });
+  window.addEventListener('dragover', (event) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('dragleave', () => {
+    dropDepth = Math.max(0, dropDepth - 1);
+    if (dropDepth === 0) document.body.classList.remove('is-dropping');
+  });
+  window.addEventListener('drop', async (event) => {
+    if (!event.dataTransfer?.files?.length) return;
+    event.preventDefault();
+    dropDepth = 0;
+    document.body.classList.remove('is-dropping');
+    const files = [...event.dataTransfer.files];
+    const project = files.find((file) => /\.json$/i.test(file.name));
+    if (project && files.length === 1) {
+      try {
+        await loadProject(JSON.parse(await project.text()), project.name, { markSaved: true });
+      } catch (error) {
+        setStatus(`Not valid JSON: ${error.message}`, 'error');
+      }
+      return;
+    }
+    await importMedia(files);
+  });
+
   const observer = new ResizeObserver(() => fitMonitor());
   observer.observe(els.stageEl);
 
-  window.addEventListener('beforeunload', () => state.audio.dispose());
+  window.addEventListener('beforeunload', () => {
+    state.audio.dispose();
+    registry.dispose();
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -714,6 +877,26 @@ async function boot() {
     onSeek: seek,
     onApplyAsset: applyAsset,
     onAddText: addText,
+    onImport: () => state.mediaInput?.click(),
+    onAddMedia: (mediaId) => {
+      const result = state.doc.addMediaClip(mediaId, state.time);
+      setStatus(result.ok ? 'Media added at the playhead' : result.message, result.ok ? 'ok' : 'error');
+      if (result.ok && window.matchMedia('(max-width: 980px)').matches) state.shell?.closeDrawers();
+    },
+    onRelink: (mediaId) => {
+      state.pendingRelink = mediaId;
+      state.relinkInput?.click();
+    },
+    registry,
+  });
+
+  state.exportDialog = createExportDialog({ onExport: runExport });
+  state.captionsDialog = createCaptionsDialog({
+    onImport: (cues) => {
+      const result = state.doc.addCaptions(cues);
+      setStatus(result.ok ? `${result.created.length} captions added` : result.message, result.ok ? 'ok' : 'error');
+      return result;
+    },
   });
 
   state.dialog = createProjectDialog({

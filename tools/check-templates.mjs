@@ -11,7 +11,7 @@ let checked = 0;
 let failed = 0;
 
 for (const template of TEMPLATES) {
-  for (const aspect of ['16:9', '9:16']) {
+  for (const aspect of ['16:9', '9:16', '1:1', '4:5']) {
     for (const fps of [24, 25, 30, 50, 60]) {
       for (const duration of [500, 1000, 2000, 3000, 5000, 8000, 10000, 15000, 20000]) {
         for (const audio of [true, false]) {

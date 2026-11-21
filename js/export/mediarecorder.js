@@ -4,6 +4,10 @@
  * The canvas stream and the audio master bus are recorded together in realtime,
  * so the output matches what the player shows and hears: same renderer, same
  * audio graph, no second code path to drift out of sync.
+ *
+ * Output goes through one extra canvas so the export can be scaled (1080p, 720p,
+ * 480p) and recorded at a different frame rate from the sequence, without
+ * touching the renderer or the monitor canvas.
  */
 
 const MIME_CANDIDATES = [
@@ -11,6 +15,12 @@ const MIME_CANDIDATES = [
   'video/webm;codecs=vp8,opus',
   'video/webm',
   'video/mp4',
+];
+
+export const QUALITY_PRESETS = [
+  { id: 'high', label: 'High', bitrate: 16_000_000, note: 'Best for a master file' },
+  { id: 'standard', label: 'Standard', bitrate: 10_000_000, note: 'Balanced' },
+  { id: 'small', label: 'Small', bitrate: 5_000_000, note: 'Fast to upload' },
 ];
 
 export function pickMimeType() {
@@ -32,12 +42,27 @@ export function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+function evenSize(value) {
+  return Math.max(2, Math.round(value / 2) * 2);
+}
+
 /**
  * @param {{canvas: HTMLCanvasElement, model: object, renderer: object, audio: object,
+ *          scale?: number, fps?: number, bitrate?: number,
  *          onProgress?: (p: number) => void, onPhase?: (text: string) => void}} options
  * @returns {Promise<{blob: Blob, mimeType: string, extension: string, durationMs: number}>}
  */
-export async function exportProject({ canvas, model, renderer, audio, onProgress, onPhase }) {
+export async function exportProject({
+  canvas,
+  model,
+  renderer,
+  audio,
+  scale = 1,
+  fps = null,
+  bitrate = 12_000_000,
+  onProgress,
+  onPhase,
+}) {
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('This browser has no MediaRecorder, so it cannot record a video');
   }
@@ -49,14 +74,35 @@ export async function exportProject({ canvas, model, renderer, audio, onProgress
   await audio.ensure();
   await audio.prepare(model);
 
+  const frameRate = fps ?? model.fps;
+  const outWidth = evenSize(model.width * scale);
+  const outHeight = evenSize(model.height * scale);
+  const output = document.createElement('canvas');
+  output.width = outWidth;
+  output.height = outHeight;
+  const octx = output.getContext('2d', { alpha: false });
+
+  const draw = (playing) => {
+    renderer.renderAt(currentTime, { playing });
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.globalAlpha = 1;
+    octx.globalCompositeOperation = 'source-over';
+    octx.fillStyle = model.background;
+    octx.fillRect(0, 0, outWidth, outHeight);
+    octx.drawImage(canvas, 0, 0, outWidth, outHeight);
+  };
+
+  let currentTime = 0;
+  draw(false);
+
   const mimeType = pickMimeType();
-  const stream = canvas.captureStream(model.fps);
+  const stream = output.captureStream(frameRate);
   const audioStream = audio.stream;
   if (audioStream) for (const track of audioStream.getAudioTracks()) stream.addTrack(track);
 
   const recorder = new MediaRecorder(stream, {
     ...(mimeType ? { mimeType } : {}),
-    videoBitsPerSecond: 12_000_000,
+    videoBitsPerSecond: bitrate,
     audioBitsPerSecond: 160_000,
   });
 
@@ -69,7 +115,6 @@ export async function exportProject({ canvas, model, renderer, audio, onProgress
   });
 
   onPhase?.('Recording…');
-  renderer.renderAt(0, { playing: false });
   recorder.start(100);
   audio.play(model, 0);
 
@@ -78,10 +123,10 @@ export async function exportProject({ canvas, model, renderer, audio, onProgress
 
   await new Promise((resolve) => {
     const frame = (now) => {
-      const t = Math.min(duration, now - started);
-      renderer.renderAt(t, { playing: true });
-      onProgress?.(t / duration);
-      if (t < duration) requestAnimationFrame(frame);
+      currentTime = Math.min(duration, now - started);
+      draw(true);
+      onProgress?.(currentTime / duration);
+      if (currentTime < duration) requestAnimationFrame(frame);
       else resolve();
     };
     requestAnimationFrame(frame);

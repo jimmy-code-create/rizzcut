@@ -6,7 +6,7 @@
  * and exportable the second it exists.
  */
 
-import { FPS_VALUES } from '../timeline/validate.js';
+import { CANVAS_SIZES, FPS_VALUES } from '../timeline/validate.js';
 
 export const DURATION_PRESETS = [5000, 8000, 10000, 15000, 20000];
 
@@ -217,7 +217,7 @@ export function buildProject(options = {}) {
   const templateId = TEMPLATES.some((t) => t.id === options.template) ? options.template : 'blank';
   const template = TEMPLATES.find((t) => t.id === templateId);
   const name = String(options.name ?? '').trim().slice(0, 120) || 'Untitled project';
-  const aspect = options.aspect === '9:16' ? '9:16' : '16:9';
+  const aspect = Object.keys(CANVAS_SIZES).includes(options.aspect) ? options.aspect : '16:9';
   const fps = FPS_VALUES.includes(options.fps) ? options.fps : 30;
   const duration = clampInt(options.duration ?? 10000, 500, 600000);
   const background = /^#[0-9a-fA-F]{6}$/.test(options.background ?? '')
@@ -238,7 +238,7 @@ export function buildProject(options = {}) {
 
   const specs = BEATS[templateId] ?? [];
   const windows = templateId === 'blank' ? [] : windowsFor(duration);
-  const sizeScale = aspect === '9:16' ? 0.62 : 1;
+  const sizeScale = aspect === '9:16' ? 0.62 : aspect === '4:5' ? 0.72 : aspect === '1:1' ? 0.82 : 1;
   const textClips = [];
 
   windows.forEach((window, i) => {

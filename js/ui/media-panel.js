@@ -34,7 +34,18 @@ function clipName(clip, library, model) {
   return model?.mediaById?.get(clip.media)?.name ?? clip.media ?? clip.id;
 }
 
-export function createMediaPanel({ root, library, onSelectClip, onSeek, onApplyAsset, onAddText }) {
+export function createMediaPanel({
+  root,
+  library,
+  onSelectClip,
+  onSeek,
+  onApplyAsset,
+  onAddText,
+  onImport,
+  onAddMedia,
+  onRelink,
+  registry,
+}) {
   let project = null;
   let model = null;
   let selection = null;
@@ -54,12 +65,19 @@ export function createMediaPanel({ root, library, onSelectClip, onSeek, onApplyA
   searchInput.placeholder = 'Search project';
   searchInput.setAttribute('aria-label', 'Search project and library');
   search.append(searchInput);
+  const importBtn = el('button', 'icon-btn icon-btn--accent');
+  importBtn.type = 'button';
+  importBtn.innerHTML = icon('drive', 14);
+  importBtn.title = 'Import video, photo or audio from this device';
+  importBtn.setAttribute('aria-label', 'Import media');
+  importBtn.addEventListener('click', () => onImport?.());
+
   const add = el('button', 'icon-btn');
   add.type = 'button';
   add.innerHTML = icon('plus', 14);
   add.title = 'Add text at playhead';
   add.addEventListener('click', () => onAddText?.());
-  tools.append(search, add);
+  tools.append(search, importBtn, add);
 
   const chips = el('div', 'media__chips');
   const chipButtons = new Map();
@@ -128,6 +146,58 @@ export function createMediaPanel({ root, library, onSelectClip, onSeek, onApplyA
       return;
     }
 
+    if (project.media?.length) {
+      const group = el('div', 'bin-group');
+      const head = el('div', 'bin-group__head');
+      head.append(el('span', 'bin-group__name', 'Media'), el('span', 'bin-group__count', String(project.media.length)));
+      group.append(head);
+
+      for (const item of project.media) {
+        if (!matches(`${item.name ?? ''} ${item.id} ${item.kind}`)) continue;
+        const offline = registry?.missing?.(item) ?? false;
+        const row = el('div', 'bin-item bin-item--media');
+        row.title = offline
+          ? `${item.name ?? item.id} — file not linked. Relink it to see it again.`
+          : `${item.name ?? item.id} — click to add at the playhead`;
+
+        const thumb = el('span', 'bin-thumb');
+        thumb.dataset.kind = item.kind;
+        const url = registry?.urlFor?.(item.id);
+        if (url && item.kind === 'image') thumb.style.backgroundImage = `url("${url}")`;
+        else if (url && item.kind === 'video') {
+          const video = document.createElement('video');
+          video.src = url;
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = 'metadata';
+          video.addEventListener('loadeddata', () => { try { video.currentTime = 0.1; } catch { /* ignore */ } });
+          thumb.append(video);
+        } else {
+          thumb.innerHTML = icon(item.kind === 'audio' ? 'wave' : item.kind === 'video' ? 'film' : 'layers', 12);
+        }
+
+        const body = el('button', 'bin-item__body bin-item__body--button');
+        body.type = 'button';
+        body.append(el('strong', 'bin-item__name', item.name ?? item.id));
+        const meta = [item.kind];
+        if (item.duration) meta.push(`${(item.duration / 1000).toFixed(1)}s`);
+        if (offline) meta.push('offline');
+        body.append(el('span', `bin-item__meta${offline ? ' is-warn' : ''}`, meta.join(' · ')));
+        body.addEventListener('click', () => onAddMedia?.(item.id));
+
+        row.append(thumb, body);
+        if (offline) {
+          const relink = el('button', 'btn btn--sm');
+          relink.type = 'button';
+          relink.textContent = 'Relink';
+          relink.addEventListener('click', () => onRelink?.(item.id));
+          row.append(relink);
+        }
+        group.append(row);
+      }
+      list.append(group);
+    }
+
     for (const track of model.tracks) {
       const group = el('div', 'bin-group');
       const head = el('div', 'bin-group__head');
@@ -166,7 +236,7 @@ export function createMediaPanel({ root, library, onSelectClip, onSeek, onApplyA
       if (group.querySelectorAll('.bin-item').length || !track.clips.length) list.append(group);
     }
 
-    if (!list.querySelector('.bin-item')) {
+    if (!list.querySelector('.bin-item, .bin-group')) {
       list.append(el('p', 'media__empty', `No clips match “${searchInput.value.trim()}”.`));
     }
   }

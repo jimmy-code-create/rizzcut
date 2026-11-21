@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "id": "effects-lab",
+  "name": "Effects lab",
+  "description": "A tour of the clip tools: chroma key, shape masks, blend modes, colour grading, crop and flip, over three generated backdrops.",
+  "canvas": {
+    "aspect": "16:9",
+    "fps": 30,
+    "background": "#060A13"
+  },
+  "duration": 12000,
+  "media": [
+    { "id": "bg-cascade", "kind": "image", "src": "assets/media/bg-cascade.svg", "name": "Cascade backdrop" },
+    { "id": "bg-iris", "kind": "image", "src": "assets/media/bg-iris.svg", "name": "Iris backdrop" },
+    { "id": "bg-glitch", "kind": "image", "src": "assets/media/bg-glitch.svg", "name": "Glitch backdrop" },
+    { "id": "bg-focus", "kind": "image", "src": "assets/media/bg-focus.svg", "name": "Focus backdrop" },
+    { "id": "bg-push", "kind": "image", "src": "assets/media/bg-push.svg", "name": "Push backdrop" },
+    { "id": "bg-sweep", "kind": "image", "src": "assets/media/bg-sweep.svg", "name": "Sweep backdrop" },
+    { "id": "green-screen", "kind": "image", "src": "assets/media/green-screen.svg", "name": "Green screen subject" }
+  ],
+  "tracks": [
+    {
+      "id": "backdrop",
+      "type": "video",
+      "name": "Backdrops",
+      "clips": [
+        {
+          "id": "bd-cascade",
+          "type": "image",
+          "start": 0,
+          "duration": 4000,
+          "media": "bg-cascade",
+          "fit": "cover"
+        },
+        {
+          "id": "bd-iris",
+          "type": "image",
+          "start": 3600,
+          "duration": 4400,
+          "media": "bg-iris",
+          "fit": "cover",
+          "transitionIn": { "asset": "transition/fade", "duration": 400 }
+        },
+        {
+          "id": "bd-sweep",
+          "type": "image",
+          "start": 7600,
+          "duration": 4400,
+          "media": "bg-sweep",
+          "fit": "cover",
+          "crop": { "x": 0.08, "y": 0.08, "w": 0.84, "h": 0.84 },
+          "flip": "horizontal",
+          "grade": { "contrast": 0.12, "saturation": 0.16, "temperature": 0.22, "vignette": 0.26 },
+          "transitionIn": { "asset": "transition/light-sweep", "duration": 400 }
+        }
+      ]
+    },
+    {
+      "id": "overlay",
+      "type": "video",
+      "name": "Overlays",
+      "clips": [
+        {
+          "id": "ov-keyed",
+          "type": "image",
+          "start": 1000,
+          "duration": 3000,
+          "media": "green-screen",
+          "fit": "contain",
+          "key": { "color": "#00FF00", "tolerance": 0.32, "softness": 0.12, "spill": 0.5 },
+          "transform": { "scale": 0.42, "x": 0.25, "y": 0.03 },
+          "keyframes": {
+            "scale": [
+              { "t": 0, "v": 0.34, "ease": "easeOut" },
+              { "t": 900, "v": 0.42 }
+            ]
+          }
+        },
+        {
+          "id": "ov-mask",
+          "type": "image",
+          "start": 5000,
+          "duration": 3000,
+          "media": "bg-focus",
+          "fit": "cover",
+          "opacity": 0.92,
+          "blend": "screen",
+          "mask": { "shape": "ellipse", "x": 0.06, "y": 0.14, "w": 0.46, "h": 0.62, "feather": 0.08 },
+          "grade": { "saturation": 0.24, "contrast": 0.1 }
+        },
+        {
+          "id": "ov-multiply",
+          "type": "image",
+          "start": 8500,
+          "duration": 3000,
+          "media": "bg-push",
+          "fit": "cover",
+          "blend": "soft-light",
+          "mask": { "shape": "rect", "x": 0.5, "y": 0, "w": 0.5, "h": 1, "feather": 0.04 },
+          "grade": { "saturation": 0.3, "vignette": 0.2 }
+        }
+      ]
+    },
+    {
+      "id": "titles",
+      "type": "text",
+      "name": "Titles",
+      "clips": [
+        {
+          "id": "title-effects",
+          "type": "text",
+          "start": 500,
+          "duration": 3000,
+          "text": "EFFECTS\nLAB",
+          "style": {
+            "font": "condensed",
+            "size": 0.14,
+            "weight": 900,
+            "color": "#EAF2FF",
+            "align": "center",
+            "lineHeight": 0.94
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.82, "valign": "middle" },
+          "animateIn": { "asset": "text/pop-in", "duration": 520 }
+        },
+        {
+          "id": "title-tools",
+          "type": "text",
+          "start": 4000,
+          "duration": 3000,
+          "text": "MASK · KEY · GRADE",
+          "style": {
+            "font": "mono",
+            "size": 0.048,
+            "weight": 600,
+            "color": "#38E1FF",
+            "align": "center",
+            "lineHeight": 1.1
+          },
+          "box": { "x": 0.5, "y": 0.82, "width": 0.86, "valign": "bottom" },
+          "animateIn": { "asset": "text/typewriter", "duration": 1400, "params": { "charsPerSecond": 22, "cursor": true } }
+        },
+        {
+          "id": "title-offline",
+          "type": "text",
+          "start": 8200,
+          "duration": 3600,
+          "text": "EVERYTHING\nOFFLINE",
+          "style": {
+            "font": "sans",
+            "size": 0.088,
+            "weight": 800,
+            "color": "#FFFFFF",
+            "align": "center",
+            "lineHeight": 1.02
+          },
+          "box": { "x": 0.5, "y": 0.5, "width": 0.8, "valign": "middle" },
+          "animateIn": { "asset": "text/slide-up", "duration": 700, "params": { "distance": 0.12, "stagger": 80 } }
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "name": "Sound design",
+      "clips": [
+        { "id": "fx-whoosh", "type": "audio", "start": 0, "duration": 900, "sound": { "asset": "sfx/whoosh" }, "volume": 0.5 },
+        { "id": "fx-hit", "type": "audio", "start": 3600, "duration": 900, "sound": { "asset": "sfx/hit" }, "volume": 0.45 },
+        { "id": "fx-riser", "type": "audio", "start": 7200, "duration": 1800, "sound": { "asset": "sfx/riser" }, "volume": 0.4 }
+      ]
+    }
+  ]
+}

@@ -1,28 +1,29 @@
 :root {
-  --bg: #09090b;
-  --chrome: #101013;
-  --chrome-2: #16161a;
-  --panel: #131316;
-  --panel-2: #18181c;
-  --panel-3: #1c1c21;
-  --panel-head: #17171b;
-  --line: #2c2c32;
-  --line-soft: #232327;
-  --line-strong: #3e3e46;
-  --text: #f2efe8;
-  --muted: #a7a39a;
-  --dim: #7c7972;
-  --faint: #5a5751;
-  --accent: #ff5a36;
-  --accent-hover: #ff7354;
-  --accent-ink: #1b0702;
-  --accent-soft: rgba(255, 90, 54, 0.14);
-  --ok: #8fe3a8;
-  --warn: #f2c14e;
-  --danger: #ff6b5e;
-  --text-track: #f2c14e;
-  --video-track: #9a8cff;
-  --audio-track: #45d6b5;
+  --bg: #060a13;
+  --chrome: #0a1120;
+  --chrome-2: #0e1728;
+  --panel: #0b1424;
+  --panel-2: #0f1b2e;
+  --panel-3: #14243c;
+  --panel-head: #0d1729;
+  --line: #1f3350;
+  --line-soft: #172842;
+  --line-strong: #2f4d78;
+  --text: #eaf2ff;
+  --muted: #a9bdd9;
+  --dim: #7e93b3;
+  --faint: #5c7091;
+  --accent: #3d8bff;
+  --accent-hover: #63a4ff;
+  --accent-ink: #04101f;
+  --accent-soft: rgba(61, 139, 255, 0.16);
+  --accent-2: #38e1ff;
+  --ok: #6ee7b7;
+  --warn: #fbbf24;
+  --danger: #ff6b6b;
+  --text-track: #67e8f9;
+  --video-track: #a78bfa;
+  --audio-track: #34d399;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --radius: 4px;
@@ -133,7 +134,7 @@ button {
   padding: 0 9px;
   border: 1px solid var(--line-strong);
   border-radius: 3px;
-  background: #24252d;
+  background: #17263d;
   color: var(--text);
   font-size: 11px;
   font-weight: 500;
@@ -144,13 +145,13 @@ button {
 
 .btn:hover,
 .button:hover {
-  background: #2c2d36;
-  border-color: #4a4b57;
+  background: #1f3352;
+  border-color: #4a75b8;
 }
 
 .btn:active,
 .button:active {
-  background: #202128;
+  background: #13203a;
 }
 
 .btn:disabled,
@@ -209,7 +210,7 @@ button {
 }
 
 .icon-btn:hover {
-  background: #292a32;
+  background: #1a2a44;
   color: var(--text);
 }
 
@@ -237,13 +238,13 @@ button {
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: #0f1015;
+  background: #08111f;
   color: var(--text);
   font-size: 11px;
 }
 
 .inp:hover {
-  border-color: #3a3b45;
+  border-color: #2f4d78;
 }
 
 .inp:focus {
@@ -262,8 +263,8 @@ button {
 select.inp--select {
   appearance: none;
   padding-right: 20px;
-  background-image: linear-gradient(45deg, transparent 50%, #8b8c96 50%),
-    linear-gradient(135deg, #8b8c96 50%, transparent 50%);
+  background-image: linear-gradient(45deg, transparent 50%, #7d93b4 50%),
+    linear-gradient(135deg, #7d93b4 50%, transparent 50%);
   background-position: calc(100% - 11px) 10px, calc(100% - 7px) 10px;
   background-size: 4px 4px, 4px 4px;
   background-repeat: no-repeat;
@@ -271,7 +272,7 @@ select.inp--select {
 }
 
 select.inp--select option {
-  background: #1a1b21;
+  background: #0f1b2e;
   color: var(--text);
 }
 
@@ -304,7 +305,7 @@ kbd {
   border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
   border-radius: 3px;
-  background: #1e1f26;
+  background: #13233a;
   font: 500 9.5px/1.5 var(--mono);
   color: var(--text);
   text-align: center;
@@ -323,7 +324,7 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 2px;
-  background: #34353f;
+  background: #23395c;
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -333,7 +334,7 @@ input[type="range"]::-webkit-slider-thumb {
   margin-top: -3.5px;
   border: 0;
   border-radius: 50%;
-  background: #b9c0ca;
+  background: #8fb8ea;
 }
 
 input[type="range"]:hover::-webkit-slider-thumb {
@@ -343,7 +344,7 @@ input[type="range"]:hover::-webkit-slider-thumb {
 input[type="range"]::-moz-range-track {
   height: 3px;
   border-radius: 2px;
-  background: #34353f;
+  background: #23395c;
 }
 
 input[type="range"]::-moz-range-thumb {
@@ -351,7 +352,7 @@ input[type="range"]::-moz-range-thumb {
   height: 10px;
   border: 0;
   border-radius: 50%;
-  background: #b9c0ca;
+  background: #8fb8ea;
 }
 
 input[type="color"] {
@@ -366,7 +367,7 @@ input[type="color"] {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3a3b45 transparent;
+  scrollbar-color: #2f4d78 transparent;
 }
 
 *::-webkit-scrollbar {
@@ -381,7 +382,7 @@ input[type="color"] {
 *::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 6px;
-  background: #3a3b45;
+  background: #2f4d78;
   background-clip: content-box;
 }
 

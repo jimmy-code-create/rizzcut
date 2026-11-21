@@ -5,8 +5,8 @@
  * in a state the validator rejects.
  */
 
-import { compileProject, sampleKeyframes } from '../timeline/model.js';
-import { FPS_VALUES, validateProject } from '../timeline/validate.js';
+import { compileProject, sampleKeyframes, sourceOffsetAt } from '../timeline/model.js';
+import { CANVAS_SIZES, FPS_VALUES, validateProject } from '../timeline/validate.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const clampInt = (value, lo, hi) => Math.min(hi, Math.max(lo, Math.round(value)));
@@ -78,6 +78,14 @@ function placeClip(track, at, wanted, projectDuration) {
   const end = Math.min(start + wanted, maxEnd);
   if (end - start < 400) return null;
   return { start, duration: end - start };
+}
+
+function uniqueMediaId(project, prefix) {
+  const base = String(prefix).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'media';
+  const taken = new Set((project.media ?? []).map((item) => item.id));
+  let index = 1;
+  while (taken.has(`${base}-${index}`)) index += 1;
+  return `${base}-${index}`;
 }
 
 function uniqueClipId(project, prefix) {
@@ -210,7 +218,7 @@ export function createDocument({ catalog, library }) {
         const name = String(patch.name).trim().slice(0, 120);
         if (name) project.name = name;
       }
-      if (patch.aspect === '16:9' || patch.aspect === '9:16') project.canvas.aspect = patch.aspect;
+      if (Object.keys(CANVAS_SIZES).includes(patch.aspect)) project.canvas.aspect = patch.aspect;
       if (FPS_VALUES.includes(patch.fps)) project.canvas.fps = patch.fps;
       if (/^#[0-9a-fA-F]{6}$/.test(patch.background ?? '')) {
         project.canvas.background = String(patch.background).toUpperCase();
@@ -289,6 +297,10 @@ export function createDocument({ catalog, library }) {
       right.id = created;
       right.start = cut;
       right.duration = clip.start + clip.duration - cut;
+      // A trimmed or sped-up video must keep pointing at the same source frame.
+      if (right.type === 'video') {
+        right.trimStart = (clip.trimStart ?? 0) + Math.round(sourceOffsetAt(clip, cut - clip.start));
+      }
       delete right.transitionIn;
       delete right.animateIn;
       delete right.fadeIn;
@@ -313,7 +325,7 @@ export function createDocument({ catalog, library }) {
     });
 
     if (result.ok) selectClip(created);
-    return result;
+    return { ...result, created };
   }
 
   function addTextClip(atMs) {
@@ -415,6 +427,255 @@ export function createDocument({ catalog, library }) {
     return updateClip(clipId, { [slot]: next });
   }
 
+  /* ------------------------------------------------------------------- media */
+
+  /** Register imported media items. Existing ids are kept, never duplicated. */
+  function addMedia(items) {
+    return update((project) => {
+      project.media ??= [];
+      for (const item of items) {
+        if (project.media.some((entry) => entry.id === item.id)) continue;
+        if (project.media.length >= 200) throw new Error('A project holds at most 200 media files');
+        const record = { id: item.id, kind: item.kind, src: item.src, name: item.name };
+        if (Number.isInteger(item.duration) && item.duration > 0) record.duration = item.duration;
+        if (Number.isInteger(item.width) && item.width > 0) record.width = item.width;
+        if (Number.isInteger(item.height) && item.height > 0) record.height = item.height;
+        project.media.push(record);
+      }
+    });
+  }
+
+  /** True when a media item exists in the document. */
+  function hasMedia(mediaId) {
+    return Boolean(raw?.media?.some((item) => item.id === mediaId));
+  }
+
+  /**
+   * Put a media item on the timeline. Video and image clips land on a video
+   * track, audio on the audio track, and the clip takes the source's own length
+   * unless the sequence is shorter.
+   */
+  function addMediaClip(mediaId, atMs) {
+    if (!raw) return { ok: false, message: 'No project loaded' };
+    const item = (raw.media ?? []).find((entry) => entry.id === mediaId);
+    if (!item) return { ok: false, message: 'That media item is not in this project' };
+
+    let created = null;
+    const result = update((project) => {
+      const isAudio = item.kind === 'audio';
+      let track = project.tracks.find((entry) => (isAudio ? entry.type === 'audio' : entry.type === 'video'));
+      if (!track) {
+        if (project.tracks.length >= 16) throw new Error('All 16 tracks are in use');
+        const baseId = isAudio ? 'sound' : 'video';
+        const id = project.tracks.some((entry) => entry.id === baseId) ? `${baseId}-2` : baseId;
+        track = { id, type: isAudio ? 'audio' : 'video', name: isAudio ? 'Sound design' : 'Video', clips: [] };
+        project.tracks.push(track);
+      }
+
+      const wanted = item.kind === 'image' ? 5000 : Math.max(500, item.duration ?? 5000);
+      const duration = Math.min(wanted, project.duration);
+      if (duration < 100) throw new Error('The sequence is too short for this clip');
+
+      let slot = null;
+      if (isAudio) {
+        const start = clampInt(Math.min(Math.max(atMs, 0), project.duration - duration), 0, project.duration - duration);
+        slot = { start, duration };
+      } else {
+        slot = placeClip(track, atMs, duration, project.duration);
+      }
+      if (!slot) throw new Error('No room on the timeline at the playhead');
+
+      created = uniqueClipId(project, item.id);
+      const clip = {
+        id: created,
+        type: item.kind,
+        start: slot.start,
+        duration: slot.duration,
+        media: item.id,
+      };
+      if (item.kind === 'video') {
+        clip.speed = 1;
+        clip.fit = 'cover';
+      } else if (item.kind === 'image') {
+        clip.fit = 'cover';
+      } else {
+        clip.volume = 1;
+      }
+      normalizeClip(clip, project.duration);
+      track.clips.push(clip);
+    });
+
+    if (result.ok) selectClip(created);
+    return { ...result, created };
+  }
+
+  /* ----------------------------------------------------------------- motifs */
+
+  /**
+   * Freeze the frame under the playhead: split the video and hold that exact
+   * source frame on the right-hand clip.
+   */
+  function freezeFrame(clipId, atMs) {
+    const found = findClip(clipId);
+    if (!found) return { ok: false, message: 'Select a video clip to freeze' };
+    if (found.clip.type !== 'video') return { ok: false, message: 'Only a video clip can freeze a frame' };
+    if (atMs <= found.clip.start + 50 || atMs >= found.clip.start + found.clip.duration - 50) {
+      return { ok: false, message: 'Put the playhead inside the video first' };
+    }
+    const split = splitClip(clipId, atMs);
+    if (!split.ok) return split;
+    const patch = { freeze: true, speed: 1 };
+    const result = updateClip(split.created, patch);
+    return result.ok ? { ...result, created: split.created, message: 'Frame frozen' } : result;
+  }
+
+  function reverseClip(clipId) {
+    const found = findClip(clipId);
+    if (!found) return { ok: false, message: 'Select a video clip to reverse' };
+    if (found.clip.type !== 'video') return { ok: false, message: 'Only a video clip can be reversed' };
+    const next = !found.clip.reverse;
+    return updateClip(clipId, { reverse: next, freeze: undefined });
+  }
+
+  /**
+   * Give a video clip its own audio clip on the audio track, so the sound can be
+   * trimmed, faded and keyframed separately from the picture.
+   */
+  function detachAudio(clipId) {
+    const found = findClip(clipId);
+    if (!found) return { ok: false, message: 'Select a video clip first' };
+    if (found.clip.type !== 'video') return { ok: false, message: 'Only a video clip has audio to detach' };
+    const source = (raw.media ?? []).find((item) => item.id === found.clip.media);
+    if (!source) return { ok: false, message: 'That clip has no media to detach audio from' };
+
+    const mediaId = uniqueMediaId(raw, `${found.clip.id}-audio`);
+    const result = update((project) => {
+      project.media ??= [];
+      project.media.push({
+        id: mediaId,
+        kind: 'audio',
+        src: source.src,
+        name: `${source.name ?? source.id} · audio`,
+        ...(source.duration ? { duration: source.duration } : {}),
+      });
+      let track = project.tracks.find((entry) => entry.type === 'audio');
+      if (!track) {
+        if (project.tracks.length >= 16) throw new Error('All 16 tracks are in use');
+        track = { id: 'sound', type: 'audio', name: 'Sound design', clips: [] };
+        project.tracks.push(track);
+      }
+      const target = findRawClip(project, clipId)?.clip;
+      if (!target) throw new Error('That clip no longer exists');
+      track.clips.push({
+        id: uniqueClipId(project, 'audio'),
+        type: 'audio',
+        start: target.start,
+        duration: target.duration,
+        media: mediaId,
+        volume: 1,
+        ...(target.trimStart ? { trimStart: target.trimStart } : {}),
+      });
+      target.muted = true;
+    });
+    return result.ok ? { ...result, mediaId } : result;
+  }
+
+  /* -------------------------------------------------------------- keyframes */
+
+  function upsertKeyframe(list, t, v, ease = 'easeInOut') {
+    const next = (list ?? []).filter((keyframe) => keyframe.t !== t);
+    next.push({ t, v, ease });
+    next.sort((a, b) => a.t - b.t);
+    return next;
+  }
+
+  /** Write a keyframe for one property at the playhead (clip-local time). */
+  function setKeyframe(clipId, property, value, atMs) {
+    const found = findClip(clipId);
+    if (!found) return { ok: false, message: 'Select a clip first' };
+    const local = clampInt(atMs - found.clip.start, 0, found.clip.duration);
+    const keyframes = { ...(found.clip.keyframes ?? {}) };
+    keyframes[property] = upsertKeyframe(keyframes[property], local, value);
+    return updateClip(clipId, { keyframes });
+  }
+
+  function removeKeyframe(clipId, property, atMs) {
+    const found = findClip(clipId);
+    if (!found) return { ok: false, message: 'Select a clip first' };
+    const local = clampInt(atMs - found.clip.start, 0, found.clip.duration);
+    const keyframes = { ...(found.clip.keyframes ?? {}) };
+    const list = (keyframes[property] ?? []).filter((keyframe) => Math.abs(keyframe.t - local) > 1);
+    if (list.length) keyframes[property] = list;
+    else delete keyframes[property];
+    return updateClip(clipId, { keyframes: Object.keys(keyframes).length ? keyframes : undefined });
+  }
+
+  function clearKeyframes(clipId, property) {
+    const found = findClip(clipId);
+    if (!found) return { ok: false, message: 'Select a clip first' };
+    if (!property) return updateClip(clipId, { keyframes: undefined });
+    const keyframes = { ...(found.clip.keyframes ?? {}) };
+    delete keyframes[property];
+    return updateClip(clipId, { keyframes: Object.keys(keyframes).length ? keyframes : undefined });
+  }
+
+  /* --------------------------------------------------------------- captions */
+
+  const CAPTION_STYLE = {
+    font: 'sans',
+    size: 0.042,
+    weight: 700,
+    color: '#FFFFFF',
+    align: 'center',
+    lineHeight: 1.08,
+  };
+
+  /**
+   * Add timed captions (from an SRT or VTT file) as text clips on a dedicated
+   * Captions track. Overlaps are pushed apart because a text track never stacks.
+   */
+  function addCaptions(cues) {
+    if (!Array.isArray(cues) || !cues.length) return { ok: false, message: 'No captions found in that file' };
+    const created = [];
+    const sorted = [...cues].sort((a, b) => a.start - b.start);
+
+    const result = update((project) => {
+      let track = project.tracks.find((entry) => entry.id === 'captions');
+      if (!track) {
+        if (project.tracks.length >= 16) throw new Error('All 16 tracks are in use');
+        track = { id: 'captions', type: 'text', name: 'Captions', clips: [] };
+        project.tracks.push(track);
+      }
+
+      let cursor = 0;
+      for (const cue of sorted) {
+        const text = String(cue.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+        if (!text) continue;
+        let start = clampInt(Math.max(cue.start, cursor), 0, project.duration - 200);
+        let end = clampInt(Math.min(cue.end, project.duration), start + 200, project.duration);
+        if (end - start < 200) start = Math.max(0, end - 200);
+        if (start >= project.duration - 200) break;
+
+        const id = uniqueClipId(project, 'caption');
+        track.clips.push({
+          id,
+          type: 'text',
+          start,
+          duration: end - start,
+          text,
+          style: { ...CAPTION_STYLE },
+          box: { x: 0.5, y: 0.9, width: 0.82, valign: 'bottom' },
+        });
+        created.push(id);
+        cursor = end + 20;
+      }
+      if (!created.length) throw new Error('Those captions fall outside the sequence');
+    });
+
+    if (result.ok && created.length) selectClip(created[0]);
+    return { ...result, created };
+  }
+
   function setTrackMuted(trackId) {
     return update((project) => {
       const track = project.tracks.find((item) => item.id === trackId);
@@ -441,6 +702,16 @@ export function createDocument({ catalog, library }) {
     addTextClip,
     addSoundClip,
     setAnimation,
+    addMedia,
+    hasMedia,
+    addMediaClip,
+    freezeFrame,
+    reverseClip,
+    detachAudio,
+    setKeyframe,
+    removeKeyframe,
+    clearKeyframes,
+    addCaptions,
     setTrackMuted,
     get raw() {
       return raw;

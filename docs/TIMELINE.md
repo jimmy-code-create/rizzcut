@@ -42,7 +42,7 @@ One project is one JSON file. It is the only thing the player, the exporter and 
 
 | Field | Allowed | Meaning |
 | --- | --- | --- |
-| `aspect` | `"16:9"` \| `"9:16"` | 1920×1080 or 1080×1920. |
+| `aspect` | `"16:9"` \| `"9:16"` \| `"1:1"` \| `"4:5"` | 1920×1080, 1080×1920, 1080×1080 or 1080×1350. |
 | `fps` | `24` `25` `30` `50` `60` | Frame rate for preview and export. |
 | `background` | `#RRGGBB` | Filled behind every track. |
 
@@ -53,6 +53,8 @@ One project is one JSON file. It is the only thing the player, the exporter and 
 ```
 
 `kind` is `video`, `image` or `audio`. `src` is a path inside the workspace or an https URL. Clips point at media by `media` id, never by path, so moving a file is a one-line edit.
+
+A file dropped into the editor is written as `"src": "local://<file name>"`: the JSON stays small and portable, and the browser keeps the actual file in memory for the session. Reopening such a project shows an offline card and a **Relink** button in the bin. Imported items may also carry known `duration`, `width` and `height`, which the editor uses to size and place the first clip.
 
 ## Tracks and layering
 
@@ -85,11 +87,49 @@ Every clip has these:
 
 ### video
 
-`type: "video"`, `media` (required), plus `trimStart` (ms into the source), `speed` (0.25–4, default 1), `fit` (`cover` default, `contain`, `stretch`), `loop`, `muted`.
+`type: "video"`, `media` (required), plus `trimStart` (ms into the source), `speed` (0.25–4, default 1), `fit` (`cover` default, `contain`, `stretch`, `blur`), `loop`, `muted`, `freeze` and `reverse`.
+
+- **Speed ramp** — keyframe `speed` instead of setting it once. The renderer integrates the curve, so the source time is deterministic at every frame and the export matches the preview.
+- **Freeze** — `"freeze": true` holds the frame at `trimStart` for the whole clip. The editor's *Freeze frame* action splits at the playhead and sets it for you.
+- **Reverse** — `"reverse": true` maps source time backwards from the end of the trimmed range. Chromium cannot play a video backwards, so reversed clips are stepped frame by frame: exact when paused, scrubbing or exporting, less smooth during live playback.
 
 ### image
 
 `type: "image"`, `media` (required), `fit`. Stills use `transform` and `keyframes` for motion, which is how Ken Burns moves are written.
+
+### visual effects
+
+Every `video`, `image` and `text` clip accepts the same optional look properties. They are applied in this order: **content → chroma key → colour grade → mask → blend**.
+
+```json
+"crop":  { "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8 },
+"flip":  "horizontal",
+"blend": "screen",
+"grade": { "contrast": 0.14, "saturation": 0.2, "temperature": 0.2, "vignette": 0.2, "grain": 0.1 },
+"mask":  { "shape": "ellipse", "x": 0.25, "y": 0.15, "w": 0.5, "h": 0.7, "feather": 0.06 },
+"key":   { "color": "#00FF00", "tolerance": 0.3, "softness": 0.15, "spill": 0.4 }
+```
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `crop` | `x`,`y`,`w`,`h` in source fractions; `x+w` and `y+h` ≤ 1 | Sub-rectangle of the source. |
+| `flip` | `none` \| `horizontal` \| `vertical` \| `both` | Mirror around the clip centre. |
+| `blend` | `normal` \| `multiply` \| `screen` \| `overlay` \| `darken` \| `lighten` \| `color-dodge` \| `color-burn` \| `hard-light` \| `soft-light` \| `difference` \| `exclusion` | Composites against the tracks underneath, not just its own track. |
+| `grade.brightness` / `contrast` / `saturation` | −1…1 | 0 is unchanged. |
+| `grade.temperature` | −1…1 | Negative cools, positive warms. |
+| `grade.hue` | −180…180 | Degrees. |
+| `grade.vignette` / `grain` | 0…1 | Darkened corners; film grain. |
+| `grade.blur` | 0…40 px | Soft focus. |
+| `mask.shape` | `rect` \| `ellipse` \| `triangle` \| `polygon` | Keeps the clip inside the shape. |
+| `mask.x` / `y` / `w` / `h` | canvas fractions | Position and size; may extend past the frame. |
+| `mask.feather` | 0…0.5 | Soft edge, as a fraction of the short side. |
+| `mask.rotate` | −180…180 | Degrees. |
+| `mask.invert` | boolean | Everything except the shape. |
+| `mask.points` | 3–16 `[x, y]` pairs | Polygon only. |
+| `key.color` | `#RRGGBB` | The screen colour to remove. |
+| `key.tolerance` | 0…1 | How close a pixel must be to disappear. |
+| `key.softness` | 0…1 | Width of the soft edge. |
+| `key.spill` | 0…1 | Pulls the key hue out of the surviving edge. |
 
 ### text
 
@@ -112,7 +152,7 @@ The text column is `width × canvasWidth` wide and **centred on `box.x`**. `alig
 - `media`: id of a `kind: "audio"` media item, or
 - `sound`: `{ "asset": "sfx/…", "params": { … } }` — synthesized live with the Web Audio API, no file involved.
 
-Plus `volume` (0–2), `fadeIn` and `fadeOut` (ms). A clip's `duration` is its playback window: a shorter sound is padded with silence, a longer one is cut.
+Plus `volume` (0–2), `fadeIn` and `fadeOut` (ms), `trimStart` (ms into an imported file) and `muted`. A clip's `duration` is its playback window: a shorter sound is padded with silence, a longer one is cut. The editor's *Detach audio* action copies a video clip's source into a `kind: "audio"` media item and places a matching audio clip, so the sound can be trimmed and faded on its own.
 
 ## Keyframes
 
@@ -123,10 +163,10 @@ Plus `volume` (0–2), `fadeIn` and `fadeOut` (ms). A clip's `duration` is its p
 }
 ```
 
-Animatable properties: `opacity`, `volume`, `x`, `y`, `scale`, `rotate` — the same names as the static fields, so a keyframe is always "that field, but over time".
+Animatable properties: `opacity`, `volume`, `x`, `y`, `scale`, `rotate`, and `speed` (video only) — the same names as the static fields, so a keyframe is always "that field, but over time".
 
 - `t` is ms **from the clip start**, sorted ascending, and must not exceed the clip `duration`.
-- `v` is the value. `opacity` and `volume` are 0–1; `x`/`y` are canvas fractions; `scale` is a multiplier; `rotate` is degrees.
+- `v` is the value. `opacity` and `volume` are 0–1; `x`/`y` are canvas fractions; `scale` is a multiplier; `rotate` is degrees; `speed` is a playback rate (a ramp).
 - `ease` sits on the keyframe that **starts** a segment: `linear`, `easeIn`, `easeOut`, `easeInOut` (cubic), or `step` (hold until the next keyframe).
 - Before the first keyframe and after the last, the nearest value holds.
 

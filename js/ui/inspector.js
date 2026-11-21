@@ -4,7 +4,8 @@
  * as a valid timeline or is rejected with the validator's reason.
  */
 
-import { FONT_VALUES, WEIGHT_VALUES } from '../timeline/validate.js';
+import { CANVAS_SIZES, FONT_VALUES, WEIGHT_VALUES } from '../timeline/validate.js';
+import { sampleClipProps } from '../timeline/model.js';
 import { icon } from './icons.js';
 
 const el = (tag, className, text) => {
@@ -28,8 +29,51 @@ const STYLE_PRESETS = [
   { name: 'Brutalist', style: { font: 'condensed', weight: 900, lineHeight: 0.9, color: '#F2C14E' } },
   { name: 'Terminal', style: { font: 'mono', weight: 500, lineHeight: 1.1, color: '#C8FF5A' } },
   { name: 'Cinema', style: { font: 'sans', weight: 300, lineHeight: 1.3, color: '#F2EFE8' } },
-  { name: 'Signal', style: { font: 'sans', weight: 800, lineHeight: 1, color: '#FF5A36' } },
+  { name: 'Signal', style: { font: 'sans', weight: 800, lineHeight: 1, color: '#4D9DFF' } },
 ];
+
+const GRADE_PRESETS = [
+  { name: 'None', grade: null },
+  { name: 'Punch', grade: { contrast: 0.14, saturation: 0.2 } },
+  { name: 'Noir', grade: { saturation: -1, contrast: 0.24 } },
+  { name: 'Warm film', grade: { temperature: 0.3, contrast: 0.08, grain: 0.2, vignette: 0.22 } },
+  { name: 'Teal & orange', grade: { temperature: 0.16, contrast: 0.16, saturation: 0.1, hue: 6 } },
+  { name: 'Faded', grade: { contrast: -0.14, saturation: -0.28, brightness: 0.06, vignette: 0.32 } },
+];
+
+const MASK_PRESETS = [
+  { name: 'Left half', mask: { shape: 'rect', x: 0, y: 0, w: 0.5, h: 1, feather: 0.01 } },
+  { name: 'Right half', mask: { shape: 'rect', x: 0.5, y: 0, w: 0.5, h: 1, feather: 0.01 } },
+  { name: 'Top half', mask: { shape: 'rect', x: 0, y: 0, w: 1, h: 0.5, feather: 0.01 } },
+  { name: 'Circle', mask: { shape: 'ellipse', x: 0.25, y: 0.15, w: 0.5, h: 0.7, feather: 0.06 } },
+  { name: 'Diagonal', mask: { shape: 'polygon', x: 0, y: 0, w: 1, h: 1, feather: 0.02, points: [[0, 0], [1, 0], [0, 1]] } },
+];
+
+const SPEED_RAMPS = [
+  { name: 'Slow to fast', list: [{ t: 0, v: 0.4 }, { t: 2000, v: 2 }] },
+  { name: 'Fast to slow', list: [{ t: 0, v: 2 }, { t: 2000, v: 0.35 }] },
+  { name: 'Freeze then go', list: [{ t: 0, v: 0.05 }, { t: 500, v: 0.05 }, { t: 1200, v: 1 }] },
+];
+
+const BLEND_OPTIONS = [
+  ['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'],
+  ['darken', 'Darken'], ['lighten', 'Lighten'], ['color-dodge', 'Colour dodge'], ['color-burn', 'Colour burn'],
+  ['hard-light', 'Hard light'], ['soft-light', 'Soft light'], ['difference', 'Difference'], ['exclusion', 'Exclusion'],
+];
+
+const KEYFRAME_LABELS = {
+  opacity: 'Opacity',
+  volume: 'Volume',
+  x: 'Position X',
+  y: 'Position Y',
+  scale: 'Scale',
+  rotate: 'Rotation',
+  speed: 'Speed',
+};
+
+// Which keyframe property the panel is focused on. Kept outside the build so the
+// choice survives the rebuild that every edit triggers.
+let keyframeProp = 'scale';
 
 // Replacing the panel removes focused fields, and browsers may fire `change`
 // after removal. Every field remembers which inspector build it belongs to, so
@@ -200,8 +244,10 @@ export function createInspector({
         report(doc.setProjectSettings({ name: value }), 'Project renamed');
       }, { maxLength: 120 })),
       field('Format', segment([
-        { value: '16:9', label: '16:9 landscape' },
-        { value: '9:16', label: '9:16 vertical' },
+        { value: '16:9', label: '16:9' },
+        { value: '9:16', label: '9:16' },
+        { value: '1:1', label: '1:1' },
+        { value: '4:5', label: '4:5' },
       ], project.canvas.aspect, (aspect) => {
         report(doc.setProjectSettings({ aspect }), `Canvas set to ${aspect}`);
       }), 'Positions are normalized, so switching format keeps the layout.'),
@@ -245,7 +291,7 @@ export function createInspector({
     const info = section('Sequence stats');
     const stats = el('dl', 'stats');
     const rows = [
-      ['Canvas', `${project.canvas.aspect} · ${project.canvas.aspect === '9:16' ? '1080 × 1920' : '1920 × 1080'}`],
+      ['Canvas', `${project.canvas.aspect} · ${CANVAS_SIZES[project.canvas.aspect]?.width ?? 1920} × ${CANVAS_SIZES[project.canvas.aspect]?.height ?? 1080}`],
       ['Length', `${(project.duration / 1000).toFixed(2)} s`],
       ['Tracks', String(project.tracks.length)],
       ['Clips', String(doc.clipCount)],
@@ -328,6 +374,30 @@ export function createInspector({
     });
     split.classList.add('is-full');
     timing.body.append(split);
+
+    const quick = el('div', 'btn-row btn-row--wrap');
+    if (clip.type === 'video') {
+      quick.append(actionButton('Freeze frame', 'safe', () => {
+        report(doc.freezeFrame(clip.id, getTime()), 'Frame frozen');
+      }));
+      quick.append(actionButton(clip.reverse ? 'Play forward' : 'Reverse', 'transition', () => {
+        report(doc.reverseClip(clip.id), 'Direction changed');
+      }));
+      quick.append(actionButton('Detach audio', 'wave', () => {
+        report(doc.detachAudio(clip.id), 'Audio detached to its own clip');
+      }));
+    }
+    if (clip.type !== 'audio') {
+      quick.append(actionButton('Rotate 90°', 'reset', () => {
+        const rotate = (((clip.transform?.rotate ?? 0) + 90) % 360);
+        report(doc.updateClip(clip.id, { transform: { ...(clip.transform ?? {}), rotate } }), 'Rotated 90°');
+      }));
+      quick.append(actionButton('Mirror', 'copy', () => {
+        const next = clip.flip === 'horizontal' || clip.flip === 'both' ? 'none' : 'horizontal';
+        report(doc.updateClip(clip.id, { flip: next }), next === 'none' ? 'Mirror removed' : 'Mirrored');
+      }));
+    }
+    if (quick.childElementCount) timing.body.append(quick);
     root.append(timing.wrap);
 
     if (clip.type === 'text') {
@@ -521,16 +591,378 @@ export function createInspector({
       })));
       transform.body.append(transformGrid);
 
-      if (clip.keyframes) {
-        const keyed = Object.keys(clip.keyframes).join(', ');
-        transform.body.append(el('p', 'insp-note', `Keyframes: ${keyed}`));
-        transform.body.append(actionButton('Clear keyframes', 'trash', () => {
-          report(doc.updateClip(clip.id, { keyframes: undefined }), 'Keyframes cleared');
-        }));
-      }
+      transform.body.append(field('Blend', selectInput(clip.blend ?? 'normal', BLEND_OPTIONS.map(([value, label]) => ({
+        value,
+        label,
+      })), (blend) => {
+        report(doc.updateClip(clip.id, { blend: blend === 'normal' ? undefined : blend }), blend === 'normal' ? 'Normal blending' : `Blend: ${blend}`);
+      }), 'Blends this clip with the tracks underneath it.'));
       root.append(transform.wrap);
     }
+
+    if (clip.type !== 'audio') {
+      renderMotion();
+      renderCrop();
+      renderColour();
+      renderMask();
+      renderKey();
+      renderKeyframes();
+    }
+    if (clip.type === 'audio' && !clip.sound) renderAudio();
   }
+
+  /* ---------------------------------------------------------------- effects */
+
+  function hasKey(prop) {
+    return Boolean(clip.keyframes?.[prop]?.length);
+  }
+
+  function patchFor(prop, value) {
+    if (prop === 'speed') return { speed: value };
+    if (['x', 'y', 'scale', 'rotate'].includes(prop)) {
+      return { transform: { ...(clip.transform ?? {}), [prop]: value } };
+    }
+    return { [prop]: value };
+  }
+
+  /** Editing a property that is already keyed writes a keyframe at the playhead. */
+  function writeValue(prop, value, message) {
+    if (hasKey(prop)) {
+      report(doc.setKeyframe(clip.id, prop, value, getTime()), `${message} · keyframe`);
+      return;
+    }
+    report(doc.updateClip(clip.id, patchFor(prop, value)), message);
+  }
+
+  function currentValue(prop) {
+    const local = Math.min(Math.max(getTime() - clip.start, 0), clip.duration);
+    const props = sampleClipProps(clip, local);
+    if (prop === 'speed') return clip.speed ?? 1;
+    return props[prop] ?? 0;
+  }
+
+  function renderMotion() {
+    if (clip.type !== 'video') return;
+    const motion = section('Speed & motion', clip.freeze ? 'frozen' : clip.reverse ? 'reverse' : 'video');
+    const grid = el('div', 'insp-grid');
+    grid.append(field('Speed', numberInput(clip.speed ?? 1, {
+      min: 0.25, max: 4, step: 0.05, unit: '×',
+    }, (speed) => writeValue('speed', speed, `Speed ${speed}×`))));
+    grid.append(field('Frame', selectInput(clip.freeze ? 'freeze' : clip.reverse ? 'reverse' : 'normal', [
+      { value: 'normal', label: 'Normal' },
+      { value: 'reverse', label: 'Reversed' },
+      { value: 'freeze', label: 'Frozen' },
+    ], (value) => {
+      if (value === 'normal') report(doc.updateClip(clip.id, { reverse: undefined, freeze: undefined }), 'Normal playback');
+      else if (value === 'freeze') report(doc.updateClip(clip.id, { freeze: true }), 'Frame frozen');
+      else report(doc.updateClip(clip.id, { reverse: true, freeze: undefined }), 'Clip reversed');
+    })));
+    motion.body.append(grid);
+
+    const chips = el('div', 'preset-chips');
+    for (const preset of SPEED_RAMPS) {
+      const chip = el('button', 'preset-chip preset-chip--text');
+      chip.type = 'button';
+      chip.append(el('span', 'preset-chip__name', preset.name));
+      chip.addEventListener('click', () => {
+        const seen = new Set();
+        const list = preset.list
+          .map((keyframe) => ({ t: Math.min(keyframe.t, clip.duration), v: keyframe.v, ease: 'easeInOut' }))
+          .filter((keyframe) => {
+            if (seen.has(keyframe.t)) return false;
+            seen.add(keyframe.t);
+            return true;
+          });
+        report(doc.updateClip(clip.id, {
+          keyframes: { ...(clip.keyframes ?? {}), speed: list },
+        }), `Speed ramp: ${preset.name}`);
+      });
+      chips.append(chip);
+    }
+    motion.body.append(field('Ramps', chips, 'A speed ramp keyframes the playback rate across the clip.'));
+
+    if (clip.keyframes?.speed) {
+      motion.body.append(el('p', 'insp-note', `${clip.keyframes.speed.length} speed keyframes · ${clip.keyframes.speed.map((k) => `${(k.t / 1000).toFixed(1)}s→${k.v}×`).join(' · ')}`));
+      motion.body.append(actionButton('Clear speed ramp', 'trash', () => {
+        report(doc.clearKeyframes(clip.id, 'speed'), 'Speed ramp cleared');
+      }));
+    }
+    root.append(motion.wrap);
+  }
+
+  function renderCrop() {
+    const crop = clip.crop;
+    const wrap = section('Crop, flip & rotate', crop ? 'cropped' : 'full frame');
+    if (!crop) {
+      wrap.body.append(actionButton('Start cropping', 'fit', () => {
+        report(doc.updateClip(clip.id, { crop: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } }), 'Crop added');
+      }, 'accent'));
+    } else {
+      const grid = el('div', 'insp-grid insp-grid--4');
+      for (const key of ['x', 'y', 'w', 'h']) {
+        grid.append(field(key.toUpperCase(), numberInput(Math.round(crop[key] * 100), {
+          min: 0, max: 100, step: 1, unit: '%',
+        }, (value) => {
+          const next = { ...crop, [key]: value / 100 };
+          const message = doc.updateClip(clip.id, { crop: next });
+          report(message, 'Crop changed');
+        })));
+      }
+      wrap.body.append(grid);
+      wrap.body.append(actionButton('Reset crop', 'reset', () => {
+        report(doc.updateClip(clip.id, { crop: undefined }), 'Crop reset');
+      }));
+    }
+
+    wrap.body.append(field('Flip', segment([
+      { value: 'none', label: 'None' },
+      { value: 'horizontal', label: 'H' },
+      { value: 'vertical', label: 'V' },
+      { value: 'both', label: 'Both' },
+    ], clip.flip ?? 'none', (flip) => {
+      report(doc.updateClip(clip.id, { flip: flip === 'none' ? undefined : flip }), 'Flip changed');
+    })));
+    const rotation = clip.transform?.rotate ?? 0;
+    wrap.body.append(field('Rotation', numberInput(rotation, { min: -360, max: 360, step: 1, unit: '°' }, (rotate) => writeValue('rotate', rotate, 'Rotation changed'))));
+    root.append(wrap.wrap);
+  }
+
+  function renderColour() {
+    const grade = clip.grade ?? {};
+    const wrap = section('Colour', clip.grade ? 'graded' : 'none');
+
+    const chips = el('div', 'preset-chips');
+    for (const preset of GRADE_PRESETS) {
+      const chip = el('button', 'preset-chip preset-chip--text');
+      chip.type = 'button';
+      chip.append(el('span', 'preset-chip__name', preset.name));
+      const active = preset.grade
+        ? JSON.stringify(preset.grade) === JSON.stringify(clip.grade)
+        : !clip.grade;
+      if (active) chip.classList.add('is-active');
+      chip.addEventListener('click', () => {
+        report(doc.updateClip(clip.id, { grade: preset.grade ?? undefined }), `${preset.name} look applied`);
+      });
+      chips.append(chip);
+    }
+    wrap.body.append(field('Look', chips));
+
+    if (clip.grade) {
+      const settings = [
+        ['brightness', 'Brightness', -1, 1],
+        ['contrast', 'Contrast', -1, 1],
+        ['saturation', 'Saturation', -1, 1],
+        ['temperature', 'Temperature', -1, 1],
+        ['hue', 'Hue', -180, 180],
+        ['vignette', 'Vignette', 0, 1],
+        ['grain', 'Grain', 0, 1],
+      ];
+      const grid = el('div', 'insp-grid');
+      for (const [key, label, min, max] of settings) {
+        grid.append(field(label, numberInput(grade[key] ?? 0, { min, max, step: key === 'hue' ? 1 : 0.01 }, (value) => {
+          report(doc.updateClip(clip.id, { grade: { ...grade, [key]: value } }), `${label} ${value}`);
+        })));
+      }
+      wrap.body.append(grid);
+      wrap.body.append(actionButton('Reset colour', 'reset', () => {
+        report(doc.updateClip(clip.id, { grade: undefined }), 'Colour reset');
+      }));
+    } else {
+      wrap.body.append(actionButton('Enable colour grading', 'sliders', () => {
+        report(doc.updateClip(clip.id, { grade: { contrast: 0.1, saturation: 0.12 } }), 'Colour grading on');
+      }));
+    }
+    root.append(wrap.wrap);
+  }
+
+  function renderMask() {
+    const mask = clip.mask;
+    const wrap = section('Mask', mask ? mask.shape : 'none');
+    const chips = el('div', 'preset-chips');
+    for (const preset of MASK_PRESETS) {
+      const chip = el('button', 'preset-chip preset-chip--text');
+      chip.type = 'button';
+      chip.append(el('span', 'preset-chip__name', preset.name));
+      chip.title = `${preset.name} mask`;
+      chip.addEventListener('click', () => {
+        report(doc.updateClip(clip.id, { mask: { ...preset.mask } }), `${preset.name} mask applied`);
+      });
+      chips.append(chip);
+    }
+    wrap.body.append(field('Shapes', chips, 'Masks cut the clip to a shape; invert them for a reveal or a split screen.'));
+
+    if (mask) {
+      wrap.body.append(field('Shape', selectInput(mask.shape, [
+        { value: 'rect', label: 'Rectangle' },
+        { value: 'ellipse', label: 'Ellipse' },
+        { value: 'triangle', label: 'Triangle' },
+        { value: 'polygon', label: 'Polygon (custom)' },
+      ], (shape) => {
+        const next = { ...mask, shape };
+        if (shape === 'polygon' && !next.points) next.points = [[0.08, 0.08], [0.92, 0.22], [0.7, 0.94], [0.12, 0.78]];
+        report(doc.updateClip(clip.id, { mask: next }), 'Mask shape changed');
+      })));
+
+      if (mask.shape !== 'polygon') {
+        const grid = el('div', 'insp-grid insp-grid--4');
+        for (const key of ['x', 'y', 'w', 'h']) {
+          grid.append(field(key.toUpperCase(), numberInput(Math.round((mask[key] ?? 0) * 100), {
+            min: -50, max: 150, step: 1, unit: '%',
+          }, (value) => {
+            report(doc.updateClip(clip.id, { mask: { ...mask, [key]: value / 100 } }), 'Mask moved');
+          })));
+        }
+        wrap.body.append(grid);
+        wrap.body.append(field('Rotate', numberInput(mask.rotate ?? 0, { min: -180, max: 180, step: 1, unit: '°' }, (rotate) => {
+          report(doc.updateClip(clip.id, { mask: { ...mask, rotate } }), 'Mask rotated');
+        })));
+      } else {
+        wrap.body.append(el('p', 'insp-note', `${mask.points?.length ?? 0} points · edit them in the project JSON, or pick another shape.`));
+      }
+      wrap.body.append(field('Feather', numberInput(mask.feather ?? 0, { min: 0, max: 0.5, step: 0.01 }, (feather) => {
+        report(doc.updateClip(clip.id, { mask: { ...mask, feather } }), 'Feather changed');
+      })));
+      const invert = el('label', 'check');
+      const invertInput = el('input');
+      invertInput.type = 'checkbox';
+      invertInput.checked = Boolean(mask.invert);
+      invertInput.addEventListener('change', () => {
+        report(doc.updateClip(clip.id, { mask: { ...mask, invert: invertInput.checked } }), 'Invert toggled');
+      });
+      invert.append(invertInput, el('span', null, 'Invert mask'));
+      wrap.body.append(invert);
+      wrap.body.append(actionButton('Remove mask', 'trash', () => {
+        report(doc.updateClip(clip.id, { mask: undefined }), 'Mask removed');
+      }));
+    }
+    root.append(wrap.wrap);
+  }
+
+  function renderKey() {
+    const wrap = section('Background removal', clip.key ? 'chroma key' : 'none');
+    if (!clip.key) {
+      const swatch = colorInput('#00FF00', (color) => {
+        report(doc.updateClip(clip.id, { key: { color, tolerance: 0.3, softness: 0.16, spill: 0.4 } }), 'Chroma key enabled');
+      });
+      wrap.body.append(field('Key colour', swatch, 'Pick the screen colour, then use the sliders.'));
+      wrap.body.append(actionButton('Key green screen', 'eye', () => {
+        report(doc.updateClip(clip.id, { key: { color: '#00FF00', tolerance: 0.3, softness: 0.16, spill: 0.4 } }), 'Chroma key enabled');
+      }, 'accent'));
+    } else {
+      wrap.body.append(field('Key colour', colorInput(clip.key.color, (color) => {
+        report(doc.updateClip(clip.id, { key: { ...clip.key, color } }), 'Key colour changed');
+      })));
+      const grid = el('div', 'insp-grid');
+      for (const [key, label] of [['tolerance', 'Tolerance'], ['softness', 'Softness'], ['spill', 'Spill']]) {
+        grid.append(field(label, numberInput(clip.key[key] ?? 0, { min: 0, max: 1, step: 0.01 }, (value) => {
+          report(doc.updateClip(clip.id, { key: { ...clip.key, [key]: value } }), `${label} ${value}`);
+        })));
+      }
+      wrap.body.append(grid);
+      wrap.body.append(actionButton('Remove key', 'trash', () => {
+        report(doc.updateClip(clip.id, { key: undefined }), 'Chroma key removed');
+      }));
+    }
+    root.append(wrap.wrap);
+  }
+
+  function renderKeyframes() {
+    const props = ['opacity', 'scale', 'rotate', 'x', 'y'];
+    if (clip.type === 'video') props.push('speed');
+    if (!props.includes(keyframeProp)) keyframeProp = 'opacity';
+    const wrap = section('Keyframes', clip.keyframes ? `${Object.keys(clip.keyframes).length} animated` : 'none');
+
+    wrap.body.append(field('Property', selectInput(keyframeProp, props.map((prop) => ({
+      value: prop,
+      label: KEYFRAME_LABELS[prop] ?? prop,
+    })), (prop) => {
+      keyframeProp = prop;
+      renderInspectorNow?.();
+    })));
+
+    const value = currentValue(keyframeProp);
+    const step = keyframeProp === 'speed' ? 0.05 : 0.01;
+    const min = keyframeProp === 'scale' ? 0.05 : keyframeProp === 'speed' ? 0.1 : keyframeProp === 'opacity' ? 0 : -8;
+    const max = keyframeProp === 'scale' ? 8 : keyframeProp === 'speed' ? 8 : keyframeProp === 'opacity' ? 1 : 8;
+    wrap.body.append(field('Value', numberInput(Number(value.toFixed(3)), { min, max, step }, (next) => {
+      writeValue(keyframeProp, next, `${KEYFRAME_LABELS[keyframeProp]} ${next}`);
+    }), 'Changing a keyed property records a keyframe at the playhead.'));
+
+    const row = el('div', 'btn-row');
+    row.append(actionButton('Add keyframe', 'plus', () => {
+      report(doc.setKeyframe(clip.id, keyframeProp, currentValue(keyframeProp), getTime()), 'Keyframe added');
+    }, 'accent'));
+    row.append(actionButton('Remove here', 'minus', () => {
+      report(doc.removeKeyframe(clip.id, keyframeProp, getTime()), 'Keyframe removed');
+    }));
+    wrap.body.append(row);
+
+    const list = clip.keyframes?.[keyframeProp] ?? [];
+    if (list.length) {
+      const dl = el('dl', 'kf-list');
+      for (const keyframe of list) {
+        const item = el('div');
+        item.append(el('dt', null, `${(keyframe.t / 1000).toFixed(2)}s`), el('dd', null, String(keyframe.v)));
+        const remove = el('button', 'icon-btn icon-btn--tiny');
+        remove.type = 'button';
+        remove.innerHTML = icon('trash', 11);
+        remove.title = `Remove keyframe at ${(keyframe.t / 1000).toFixed(2)}s`;
+        remove.addEventListener('click', () => {
+          report(doc.removeKeyframe(clip.id, keyframeProp, clip.start + keyframe.t), 'Keyframe removed');
+        });
+        item.append(remove);
+        dl.append(item);
+      }
+      wrap.body.append(dl);
+    }
+
+    if (clip.keyframes) {
+      const chips = el('div', 'preset-chips');
+      for (const [prop, entries] of Object.entries(clip.keyframes)) {
+        const chip = el('button', 'preset-chip preset-chip--text');
+        chip.type = 'button';
+        chip.append(el('span', 'preset-chip__name', `${KEYFRAME_LABELS[prop] ?? prop} · ${entries.length}`));
+        chip.title = `Clear ${prop} keyframes`;
+        chip.append(el('span', 'preset-chip__x', '×'));
+        chip.addEventListener('click', () => {
+          report(doc.clearKeyframes(clip.id, prop), `${KEYFRAME_LABELS[prop] ?? prop} keyframes cleared`);
+        });
+        chips.append(chip);
+      }
+      wrap.body.append(chips);
+    }
+    root.append(wrap.wrap);
+  }
+
+  function renderAudio() {
+    const item = (project.media ?? []).find((entry) => entry.id === clip.media);
+    const wrap = section('Audio', item?.name ?? 'media');
+    const grid = el('div', 'insp-grid');
+    grid.append(field('Volume', numberInput(clip.volume ?? 1, { min: 0, max: 2, step: 0.05 }, (volume) => {
+      report(doc.updateClip(clip.id, { volume }), 'Volume changed');
+    })));
+    grid.append(field('Fade in', numberInput(clip.fadeIn ?? 0, { min: 0, max: 10000, step: 50, unit: 'ms' }, (fadeIn) => {
+      report(doc.updateClip(clip.id, { fadeIn }), 'Fade in changed');
+    })));
+    grid.append(field('Fade out', numberInput(clip.fadeOut ?? 0, { min: 0, max: 10000, step: 50, unit: 'ms' }, (fadeOut) => {
+      report(doc.updateClip(clip.id, { fadeOut }), 'Fade out changed');
+    })));
+    grid.append(field('Trim in', numberInput(clip.trimStart ?? 0, { min: 0, max: 600000, step: 50, unit: 'ms' }, (trimStart) => {
+      report(doc.updateClip(clip.id, { trimStart }), 'Trim in changed');
+    })));
+    wrap.body.append(grid);
+    wrap.body.append(el('p', 'insp-note', 'Volume keyframes and fades are applied live and in the export.'));
+    root.append(wrap.wrap);
+  }
+
+  // Re-binding the property picker needs a fresh panel; the caller supplies it.
+  const renderInspectorNow = () => {
+    const selection = doc.selection;
+    createInspector({
+      root, project: doc.raw, clip: selection?.clip ?? null, track: selection?.track ?? null,
+      library, doc, getTime, onStatus, onSave, onNewProject,
+    });
+  };
 
   function paramFields(assetId, values, onPatch) {
     const asset = library.byId.get(assetId);

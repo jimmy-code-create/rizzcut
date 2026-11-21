@@ -296,6 +296,21 @@ export function createTimelineView({
     if (clip.type === 'audio') clipEl.append(el('span', 'tl__clip-wave'));
     if (clip.type === 'video' || clip.type === 'image') clipEl.append(el('span', 'tl__clip-film'));
 
+    const badges = [];
+    if (clip.freeze) badges.push('frozen');
+    else if (clip.reverse) badges.push('reverse');
+    else if ((clip.speed ?? 1) !== 1) badges.push(`${clip.speed}×`);
+    if (clip.keyframes?.speed) badges.push('ramp');
+    if (clip.key) badges.push('key');
+    if (clip.mask) badges.push('mask');
+    if (clip.grade) badges.push('grade');
+    if (clip.blend && clip.blend !== 'normal') badges.push(clip.blend);
+    if (badges.length) {
+      const fx = el('span', 'tl__clip-fx', badges.join(' · '));
+      fx.title = badges.join(' · ');
+      head.append(fx);
+    }
+
     if (clip.transition) {
       const trans = el('span', 'tl__clip-trans');
       trans.style.width = `${(clip.transition.duration / clip.duration) * 100}%`;
@@ -304,9 +319,16 @@ export function createTimelineView({
     }
 
     if (clip.keyframes) {
-      const keyed = el('span', 'tl__clip-key');
-      keyed.title = `Keyframed: ${Object.keys(clip.keyframes).join(', ')}`;
-      clipEl.append(keyed);
+      const times = new Set();
+      for (const list of Object.values(clip.keyframes)) {
+        for (const keyframe of list) times.add(keyframe.t);
+      }
+      for (const t of times) {
+        const diamond = el('span', 'tl__kf');
+        diamond.style.left = `${Math.min(100, (t / clip.duration) * 100)}%`;
+        diamond.title = `Keyframe at ${(t / 1000).toFixed(2)}s`;
+        clipEl.append(diamond);
+      }
     }
 
     const left = el('span', 'tl__handle tl__handle--left');

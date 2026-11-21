@@ -14,7 +14,9 @@ import { clamp, sampleKeyframes } from '../timeline/model.js';
 import { renderSfx, soundLength } from './sfx.js';
 
 export class AudioEngine {
-  constructor() {
+  /** @param {(item: object) => string|null} [resolveSrc] maps a media item to a loadable URL */
+  constructor(resolveSrc = null) {
+    this.resolveSrc = resolveSrc;
     this.ctx = null;
     this.master = null;
     this.recordDestination = null;
@@ -75,12 +77,15 @@ export class AudioEngine {
 
   async mediaBuffer(item) {
     const ctx = await this.ensure();
-    if (this.mediaBuffers.has(item.id)) return this.mediaBuffers.get(item.id);
-    const res = await fetch(item.src);
-    if (!res.ok) throw new Error(`Could not load ${item.src} (HTTP ${res.status})`);
+    const src = this.resolveSrc?.(item) ?? item.src;
+    if (!src) throw new Error(`No file linked for ${item.name ?? item.id}`);
+    const key = `${item.id}|${src}`;
+    if (this.mediaBuffers.has(key)) return this.mediaBuffers.get(key);
+    const res = await fetch(src);
+    if (!res.ok) throw new Error(`Could not load ${item.name ?? item.src} (HTTP ${res.status})`);
     const data = await res.arrayBuffer();
     const buffer = await ctx.decodeAudioData(data);
-    this.mediaBuffers.set(item.id, buffer);
+    this.mediaBuffers.set(key, buffer);
     return buffer;
   }
 
@@ -119,13 +124,19 @@ export class AudioEngine {
         const startMs = Math.max(clip.start, fromMs);
         if (startMs >= clip.end) continue;
 
-        const buffer = clip.sound
+        let buffer = clip.sound
           ? this.buffers.get(`${clip.sound.id}|${JSON.stringify(this.effectiveParams(clip))}|${this.ctx.sampleRate}`)
-          : this.mediaBuffers.get(clip.media);
+          : null;
+        if (!buffer && clip.media) {
+          const item = model.mediaById.get(clip.media);
+          const src = item ? (this.resolveSrc?.(item) ?? item.src) : null;
+          if (src) buffer = this.mediaBuffers.get(`${clip.media}|${src}`);
+        }
         if (!buffer) continue;
 
         const localStart = startMs - clip.start;
-        const offset = localStart / 1000;
+        // A trimmed source starts that many ms into the file.
+        const offset = ((clip.trimStart ?? 0) + localStart) / 1000;
         if (offset >= buffer.duration) continue;
 
         const when = now + 0.03 + (startMs - fromMs) / 1000;

@@ -9,13 +9,17 @@ Rules that do not change:
 - The timeline JSON stays the single source of truth. The renderer, exporter, validator and any future agent all read the same contract.
 - A frame is a pure function of time. No accumulated canvas state, no `Math.random` in render paths.
 
-## What phase 2 already shipped
+## What has shipped
 
 - 24 library assets: 8 text animations, 8 transitions, 8 synthesized sounds, each with metadata and editable parameters.
 - Five type treatments in the text inspector.
-- A bolder workstation theme and a denser timeline.
-- Eight generated SVG backdrops, which also exercised the image path and exposed two real renderer bugs (decode timing and a centre-origin offset).
-- A 12-second capability reel that shows all eight new text/transition assets and all four new sounds.
+- A deep-blue workstation theme, a denser timeline, effect badges and keyframe diamonds on clips.
+- Eight generated SVG backdrops plus a generated green-screen subject.
+- Device media import for video, photos and audio, with relinking and an honest offline card.
+- Chroma key, shape masks, blend modes, colour grading, crop, flip, speed ramps, freeze, reverse and audio detach.
+- Keyframe authoring in the inspector; captions from SRT/VTT.
+- Four canvas formats (16:9, 9:16, 1:1, 4:5) and export presets.
+- Three capability reels: the 24-asset pack, and the 12-second effects lab that keys, masks, blends, crops and grades at once.
 
 ## Next 10 moves
 
@@ -23,13 +27,13 @@ Ordered by what unlocks the most, not by what is easiest.
 
 | Move | What it unlocks | Effort | Impact |
 | --- | --- | --- | --- |
-| **Keyframe editor** — property lanes in the timeline, draggable points, curve handles, Copy/Paste easing | Makes every existing transform, opacity and volume field actually directable. Turns the inspector from a form into an animation tool. | 3–5 days | Very high |
-| **Media import** — drag files in, thumbnail/probe metadata, object URLs, proxy notes | The largest missing workflow. The image path already works; video needs a bin, a drop target and source metadata. | 2–3 days | Very high |
+| **Keyframe lane editor** — draggable diamonds on the clip, curve handles, copy/paste easing | Keyframes can already be added, retimed and cleared from the inspector; a lane makes them directable by feel instead of by number. | 3–5 days | Very high |
+| **IndexedDB media cache** — keep imported files across reloads | Import works and relinking is honest, but a saved project cannot reopen its footage by itself yet. | 2 days | High |
 | **Multi-select + ripple/roll/slip** — marquee, shift-click, group move, ripple delete | Removes the one-clip-at-a-time ceiling. This is the difference between a demo and a cutting tool. | 5–7 days | Very high |
 | **IndexedDB autosave + version history** — named snapshots, restore, crash recovery | Stops work disappearing. A JSON download is not persistence. Also makes risky edits safe. | 2 days | High |
 | **Command palette** — Ctrl+K, fuzzy action/property search, recent commands | Exposes the growing action surface without adding more chrome. A pro-editor tell. | 1 day | Medium |
 | **Text design depth** — stroke, shadow, per-word colour, background plate, text on a path | Makes titles look designed, not just typeset. Additive schema fields with defaults. | 4–6 days | High |
-| **Masks and shape layers** — rectangles, ellipses, free paths; track mattes | Unlocks real compositing and makes transitions/backdrops far more expressive. Needs a new clip type and UI. | 6–8 days | High |
+| **Mask pen tool + motion tracking** — draw points on the canvas, follow a subject across frames | Shape masks already composite; drawing them by hand and tracking them is what turns a mask into an editing tool. | 6–8 days | High |
 | **Waveforms + audio ducking** — real peak display, music/SFX buses, auto-duck | Audio is currently bars without a picture. A waveform makes trimming sound practical. | 3–4 days | Medium |
 | **Live library previews** — animated canvas per asset, scrub on hover | The pack is invisible until applied. Previews sell the motion and make the library usable. | 2 days | Medium |
 | **WebCodecs export** — frame-accurate encode, faster than realtime, progress/cancel | Fixes the biggest quality/performance ceiling: realtime MediaRecorder. | 4–6 days | Very high |
@@ -64,9 +68,9 @@ A template is a JSON file plus a poster and tags. Remix opens an editable copy. 
 
 An in-app generator for backdrops, textures, gradients, grids, type layouts and sound beds. Parameters become a seed in the timeline, so the same JSON reproduces the asset. This extends the "no downloaded media" rule into a content engine. Risk: scope explosion; begin with five background families and a seed field.
 
-### 7. Auto-captions and silence removal
+### 7. Speech captions and silence removal
 
-Browser speech recognition produces word timings; a caption track is generated as text clips. Silence detection trims dead air. Both run locally. Risk: browser support and accuracy; show confidence and let the user correct words.
+Captions already import from SRT/VTT onto their own track. The next step is browser speech recognition producing word timings directly, plus silence detection to trim dead air. Both run locally. Risk: browser support and accuracy; show confidence and let the user correct words.
 
 ### 8. Procedural music beds
 
@@ -94,7 +98,7 @@ Split the timeline into chunks, render each in a Web Worker with `OffscreenCanva
 ## Three bets I would take next
 
 1. **Keyframes + curves.** Every asset already animates; the user cannot direct the result. This is the highest ratio of perceived power to schema change, and it makes the existing library feel twice as large.
-2. **Media import + a real bin.** Without footage the editor is a motion-title tool. Import unlocks the actual use case and exercises the video path that is already modelled but untested.
+2. **A mask you can draw, and a tracker.** Import works and chroma key removes a screen, but a pen-tool mask plus motion tracking is the difference between a fixed vignette and rotoscoping a subject.
 3. **MCP director loop.** The format, validator and library were designed for an agent. Proving that loop is the differentiator no template editor has.
 
 ## Six-week shape
@@ -102,18 +106,18 @@ Split the timeline into chunks, render each in a Web Worker with `OffscreenCanva
 | Week | Work | Proof |
 | --- | --- | --- |
 | 1 | Keyframe lanes, point dragging, easing menu; autosave | Animate a title's scale/opacity without touching JSON; reload survives |
-| 2 | Media drop, probe, thumbnails, video playback sync | Cut a 30 s clip from imported footage; export a 10 s section |
+| 2 | Video thumbnails, source monitor, proxy handling for 4K | Cut a 30 s clip from imported footage; export a 10 s section |
 | 3 | Multi-select, ripple delete, slip/roll; command palette | Ripple-delete three clips and keep audio in sync |
 | 4 | Text design depth, live library previews | Build a designed lower third from presets only |
 | 5 | MCP read tools + poster render + rejection explanations | Agent writes a valid 8 s reel from a one-line brief |
-| 6 | Mask layer prototype, polish, performance pass | A title masked by a moving shape, 60 fps preview |
+| 6 | Pen-tool masks, tracking prototype, performance pass | A title masked by a moving shape, 60 fps preview |
 
 ## Scorecard
 
 | Bet | Effort | Risk | Differentiation |
 | --- | --- | --- | --- |
 | Keyframes + curves | Medium | Low | Medium |
-| Media import | Medium | Medium | Low (table stakes) |
+| Drawn masks + tracking | High | Medium | High |
 | MCP director | Medium | Medium | Very high |
 | Node compositor | Very high | High | High |
 | 3D camera | High | High | High |
