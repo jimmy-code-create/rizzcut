@@ -76,6 +76,7 @@ export function createTimelineView({
   onSelect,
   onClipChange,
   onMute,
+  onFlag,
 }) {
   root.replaceChildren();
 
@@ -331,18 +332,23 @@ export function createTimelineView({
       }
     }
 
-    const left = el('span', 'tl__handle tl__handle--left');
-    left.title = 'Trim in';
-    left.addEventListener('pointerdown', (event) => beginDrag(event, clip, track, lane, clipEl, 'trim-start'));
-    const right = el('span', 'tl__handle tl__handle--right');
-    right.title = 'Trim out';
-    right.addEventListener('pointerdown', (event) => beginDrag(event, clip, track, lane, clipEl, 'trim-end'));
-    clipEl.append(left, right);
+    if (track.locked) {
+      clipEl.classList.add('is-locked');
+      clipEl.title = `${track.name ?? track.id} is locked`;
+    } else {
+      const left = el('span', 'tl__handle tl__handle--left');
+      left.title = 'Trim in';
+      left.addEventListener('pointerdown', (event) => beginDrag(event, clip, track, lane, clipEl, 'trim-start'));
+      const right = el('span', 'tl__handle tl__handle--right');
+      right.title = 'Trim out';
+      right.addEventListener('pointerdown', (event) => beginDrag(event, clip, track, lane, clipEl, 'trim-end'));
+      clipEl.append(left, right);
 
-    clipEl.addEventListener('pointerdown', (event) => {
-      if (event.target === left || event.target === right) return;
-      beginDrag(event, clip, track, lane, clipEl, 'move');
-    });
+      clipEl.addEventListener('pointerdown', (event) => {
+        if (event.target === left || event.target === right) return;
+        beginDrag(event, clip, track, lane, clipEl, 'move');
+      });
+    }
     clipEl.addEventListener('click', (event) => {
       event.stopPropagation();
       onSelect(clip.id);
@@ -379,10 +385,26 @@ export function createTimelineView({
     const count = el('span', 'tl__count', String(track.clips.length));
     label.append(swatch, name, count);
 
+    const flags = el('span', 'tl__flags');
+    const flag = (key, iconName, labelText, on) => {
+      const button = el('button', 'tl__flag');
+      button.type = 'button';
+      button.innerHTML = icon(iconName, 12);
+      button.title = `${on ? 'Turn off' : 'Turn on'} ${labelText.toLowerCase()}`;
+      button.setAttribute('aria-label', `${on ? 'Turn off' : 'Turn on'} ${labelText.toLowerCase()} for ${track.name ?? track.id}`);
+      button.setAttribute('aria-pressed', String(on));
+      if (on) button.classList.add('is-on');
+      button.addEventListener('pointerdown', (event) => event.stopPropagation());
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        onFlag?.(track.id, key, !on);
+      });
+      flags.append(button);
+    };
     if (track.type === 'audio') {
-      const mute = el('button', 'tl__mute');
+      const mute = el('button', 'tl__flag');
       mute.type = 'button';
-      mute.innerHTML = icon('mute', 13);
+      mute.innerHTML = icon('mute', 12);
       mute.title = track.muted ? 'Unmute track' : 'Mute track';
       mute.setAttribute('aria-label', track.muted ? 'Unmute track' : 'Mute track');
       mute.setAttribute('aria-pressed', String(Boolean(track.muted)));
@@ -392,8 +414,13 @@ export function createTimelineView({
         event.stopPropagation();
         onMute?.(track.id);
       });
-      label.append(mute);
+      flags.append(mute);
+    } else {
+      flag('hidden', track.hidden ? 'eyeOff' : 'eye', 'Visibility', Boolean(track.hidden));
     }
+    flag('solo', 'solo', 'Solo', Boolean(track.solo));
+    flag('locked', track.locked ? 'lock' : 'unlock', 'Lock', Boolean(track.locked));
+    label.append(flags);
 
     const lane = el('div', 'tl__lane');
     lane.dataset.track = track.id;

@@ -16,6 +16,7 @@ const MENUS = [
       { label: 'Save project JSON', shortcut: 'Ctrl S', action: 'save-project' },
       { sep: true },
       { label: 'Import media…', shortcut: 'Drop files', action: 'import-media' },
+      { label: 'Import audio…', action: 'import-audio' },
       { label: 'Import captions (SRT/VTT)…', action: 'import-captions' },
       { sep: true },
       { label: 'Export video…', action: 'export' },

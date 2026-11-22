@@ -104,6 +104,16 @@ function formatTime(ms) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
 }
 
+function formatTimecode(ms, fps) {
+  const rate = fps || 30;
+  const frame = Math.max(0, Math.round((ms / 1000) * rate));
+  const frames = frame % rate;
+  const totalSeconds = Math.floor(frame / rate);
+  const seconds = totalSeconds % 60;
+  const minutes = Math.floor(totalSeconds / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+}
+
 function setStatus(message, tone = 'idle') {
   state.shell?.setStatus(message, tone);
 }
@@ -130,7 +140,8 @@ function fitMonitor() {
 }
 
 function updateClock() {
-  els.timecode.textContent = formatTime(state.time);
+  els.timecode.textContent = formatTimecode(state.time, state.doc?.model?.fps ?? 30);
+  els.timecode.title = 'minutes:seconds:frames';
   els.scrub.value = String(Math.round(state.time));
   state.timeline?.setTime(state.time);
   els.play.innerHTML = icon(state.playing ? 'pause' : 'play');
@@ -182,6 +193,10 @@ function renderTimeline(model) {
     onMute: (trackId) => {
       const result = state.doc.setTrackMuted(trackId);
       setStatus(result.ok ? 'Track mute toggled' : result.message, result.ok ? 'ok' : 'error');
+    },
+    onFlag: (trackId, key, value) => {
+      const result = state.doc.setTrackFlag(trackId, key, value);
+      setStatus(result.ok ? `${key} ${value ? 'on' : 'off'}` : result.message, result.ok ? 'ok' : 'error');
     },
   });
 }
@@ -617,6 +632,7 @@ const actions = {
   'add-text': addText,
   'add-sound': addSound,
   'import-media': () => state.mediaInput?.click(),
+  'import-audio': () => state.audioInput?.click(),
   'import-captions': () => state.captionsDialog?.open(),
   freeze: () => {
     const selection = state.doc?.selection;
@@ -716,10 +732,18 @@ function bindKeyboard() {
       togglePlay();
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      seek(state.time - (event.shiftKey ? 1000 : 100));
+      if (event.altKey) {
+        const rate = state.doc.model.fps;
+        const frame = Math.round(state.time / (1000 / rate));
+        seek((frame - 1) * (1000 / rate));
+      } else seek(state.time - (event.shiftKey ? 1000 : 100));
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      seek(state.time + (event.shiftKey ? 1000 : 100));
+      if (event.altKey) {
+        const rate = state.doc.model.fps;
+        const frame = Math.round(state.time / (1000 / rate));
+        seek((frame + 1) * (1000 / rate));
+      } else seek(state.time + (event.shiftKey ? 1000 : 100));
     } else if (event.key === 'Home') {
       event.preventDefault();
       seek(0);
@@ -751,9 +775,97 @@ function bindChrome() {
   els.play.addEventListener('click', togglePlay);
   els.restart.addEventListener('click', () => seek(0));
   els.goEnd.addEventListener('click', () => seek(state.doc?.model?.duration ?? 0));
-  els.prevFrame.addEventListener('click', () => seek(state.time - 1000 / (state.doc?.model?.fps ?? 30)));
-  els.nextFrame.addEventListener('click', () => seek(state.time + 1000 / (state.doc?.model?.fps ?? 30)));
+  const stepFrames = (count) => {
+    const rate = state.doc?.model?.fps ?? 30;
+    const frameMs = 1000 / rate;
+    const current = Math.round(state.time / frameMs);
+    seek((current + count) * frameMs);
+  };
+  els.prevFrame.addEventListener('click', () => stepFrames(-1));
+  els.nextFrame.addEventListener('click', () => stepFrames(1));
   els.scrub.addEventListener('input', () => seek(Number(els.scrub.value)));
+
+  // Drag the selected layer directly on the monitor. With an overlay it moves
+  // the picture-in-picture rectangle; otherwise it moves the layer transform.
+  let canvasDrag = null;
+  const canvasPoint = (event) => {
+    const rect = els.preview.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) / Math.max(1, rect.width),
+      y: (event.clientY - rect.top) / Math.max(1, rect.height),
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+  els.preview.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const selection = state.doc?.selection;
+    if (!selection) return;
+    if (selection.track.locked) {
+      setStatus('That track is locked. Unlock it in the timeline to move the layer.', 'warn');
+      return;
+    }
+    const point = canvasPoint(event);
+    const overlay = selection.clip.overlay;
+    if (overlay) {
+      const inside = point.x >= overlay.x && point.x <= overlay.x + overlay.width
+        && point.y >= overlay.y && point.y <= overlay.y + overlay.height;
+      if (!inside) return;
+    }
+    state.doc.beginGesture();
+    const transform = { x: 0, y: 0, scale: 1, ...(selection.clip.transform ?? {}) };
+    canvasDrag = {
+      id: selection.clip.id,
+      startX: point.x,
+      startY: point.y,
+      transform,
+      overlay: overlay ? { ...overlay } : null,
+      pointerId: event.pointerId,
+    };
+    els.preview.setPointerCapture?.(event.pointerId);
+    els.preview.style.cursor = 'grabbing';
+    event.preventDefault();
+  });
+  els.preview.addEventListener('pointermove', (event) => {
+    if (!canvasDrag) return;
+    const point = canvasPoint(event);
+    const dx = point.x - canvasDrag.startX;
+    const dy = point.y - canvasDrag.startY;
+    if (canvasDrag.overlay) {
+      const o = canvasDrag.overlay;
+      let width = o.width ?? 0.38;
+      let height = o.height ?? 0.38;
+      if (event.shiftKey) {
+        const ratio = height / Math.max(0.01, width);
+        width = Math.max(0.05, Math.min(1 - (o.x ?? 0), width + dx));
+        height = Math.max(0.05, Math.min(1 - (o.y ?? 0), width * ratio));
+      }
+      const x = Math.max(0, Math.min(1 - width, (o.x ?? 0) + (event.shiftKey ? 0 : dx)));
+      const y = Math.max(0, Math.min(1 - height, (o.y ?? 0) + (event.shiftKey ? 0 : dy)));
+      state.doc.updateClip(canvasDrag.id, { overlay: { ...o, x, y, width, height } }, false);
+    } else {
+      const scale = event.shiftKey
+        ? Math.max(0.05, Math.min(4, canvasDrag.transform.scale + dx * 2))
+        : canvasDrag.transform.scale;
+      state.doc.updateClip(canvasDrag.id, {
+        transform: {
+          ...canvasDrag.transform,
+          x: Math.max(-2, Math.min(2, canvasDrag.transform.x + dx)),
+          y: Math.max(-2, Math.min(2, canvasDrag.transform.y + dy)),
+          scale,
+        },
+      }, false);
+    }
+  });
+  const endCanvasDrag = () => {
+    if (!canvasDrag) return;
+    canvasDrag = null;
+    els.preview.style.cursor = '';
+    state.doc.endGesture();
+    setStatus('Layer moved', 'ok');
+  };
+  els.preview.addEventListener('pointerup', endCanvasDrag);
+  els.preview.addEventListener('pointercancel', endCanvasDrag);
 
   els.tlZoom.addEventListener('input', () => setZoom(Number(els.tlZoom.value)));
 
@@ -793,6 +905,20 @@ function bindChrome() {
     await importMedia(files);
   });
   state.mediaInput = mediaInput;
+
+  const audioInput = document.createElement('input');
+  audioInput.type = 'file';
+  audioInput.accept = 'audio/*';
+  audioInput.multiple = true;
+  audioInput.hidden = true;
+  audioInput.setAttribute('aria-label', 'Import audio');
+  document.body.append(audioInput);
+  audioInput.addEventListener('change', async () => {
+    const files = [...(audioInput.files ?? [])];
+    audioInput.value = '';
+    await importMedia(files);
+  });
+  state.audioInput = audioInput;
 
   const relinkInput = document.createElement('input');
   relinkInput.type = 'file';

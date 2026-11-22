@@ -32,9 +32,9 @@ node tools/ai.mjs contract | head -40
 | `setProject` | name, description, duration, aspect, fps, background |
 | `fitDuration` | project length = the last clip end |
 | `addMedia` / `removeMedia` | the media bin: `video`, `image` or `audio`, any path/URL/`local://name` |
-| `addTrack` / `setTrack` / `removeTrack` / `orderTracks` | track stack, names, mute, volume, paint order |
+| `addTrack` / `setTrack` / `removeTrack` / `orderTracks` | track stack, names, mute, hidden, locked, solo, volume, paint order |
 | `addClip` | text, image, video or audio clip; type inferred from the track. `transition: {asset, duration}` opens on a transition that overlaps the previous clip |
-| `updateClip` | **any** clip field, deep-merged: `transform`, `opacity`, `style`, `box`, `fit`, `speed`, `crop`, `flip`, `grade`, `effects`, `curves`, `wheels`, `hsl`, `mask`, `key`, `blend`, `transitionIn`, `animateIn/Out`, `keyframes`, `sound`, `volume`, `fadeIn/Out`, `trimStart`, `loop`, `muted`, `freeze`, `reverse` |
+| `updateClip` | **any** clip field, deep-merged: `transform`, `opacity`, `style` (including `stroke`, `shadow`, `plate`), `box`, `fit`, `speed`, `crop`, `flip`, `grade`, `effects`, `overlay`, `curves`, `wheels`, `hsl`, `mask`, `key`, `blend`, `transitionIn`, `animateIn/Out`, `keyframes`, `sound`, `denoise`, `eq`, `volume`, `fadeIn/Out`, `trimStart`, `loop`, `muted`, `freeze`, `reverse` |
 | `removeClip` / `moveClip` / `trimClip` / `splitClip` / `duplicateClip` | the cut |
 | `freezeClip` / `reverseClip` / `setSpeed` | time |
 | `detachAudio` | copies a video's source to an audio track and mutes the video |

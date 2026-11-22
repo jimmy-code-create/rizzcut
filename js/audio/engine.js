@@ -59,6 +59,63 @@ export class AudioEngine {
     return params;
   }
 
+  /** Three biquads plus a high-pass and an RMS-driven gate for one clip. */
+  applyTone(source, clip, destination) {
+    const ctx = this.ctx;
+    let node = source;
+    const eq = clip.eq ?? {};
+    const bands = [
+      ['lowshelf', 220, eq.low],
+      ['peaking', 1100, eq.mid, 1],
+      ['highshelf', 4200, eq.high],
+    ];
+    for (const [type, frequency, gain, q] of bands) {
+      if (!gain) continue;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      filter.gain.value = Math.max(-12, Math.min(12, gain));
+      if (q) filter.Q.value = q;
+      node.connect(filter);
+      node = filter;
+    }
+    const denoise = clip.denoise ?? {};
+    if ((denoise.amount ?? 0) > 0 && (denoise.highpass ?? 0) > 20) {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = Math.min(400, (denoise.highpass ?? 80) * (0.55 + 0.45 * denoise.amount));
+      hp.Q.value = 0.7;
+      node.connect(hp);
+      node = hp;
+    }
+    node.connect(destination);
+  }
+
+  /**
+   * Downward expander: reads the buffer in 25 ms windows and pulls gain down
+   * where the signal sits under the threshold. A real gate, not a low-pass.
+   */
+  applyGate(param, buffer, offset, when, duration, gate) {
+    const strength = Math.max(0, Math.min(1, gate ?? 0));
+    if (strength <= 0.001) return;
+    const data = buffer.getChannelData(0);
+    const rate = buffer.sampleRate;
+    const step = 0.025;
+    const steps = Math.max(2, Math.min(400, Math.ceil(duration / step)));
+    const threshold = 0.006 + strength * 0.055;
+    param.setValueAtTime(1, when);
+    for (let i = 1; i <= steps; i += 1) {
+      const at = offset + (i / steps) * duration;
+      const start = Math.max(0, Math.floor(at * rate));
+      const end = Math.min(data.length, start + Math.floor(rate * 0.03));
+      let sum = 0;
+      for (let s = start; s < end; s += 1) sum += data[s] * data[s];
+      const rms = end > start ? Math.sqrt(sum / (end - start)) : 0;
+      const open = rms > threshold;
+      param.linearRampToValueAtTime(open ? 1 : Math.max(0.02, 1 - strength * 0.97), when + (i / steps) * duration);
+    }
+  }
+
   async bufferFor(clip) {
     const ctx = await this.ensure();
     const params = this.effectiveParams(clip);
@@ -112,8 +169,10 @@ export class AudioEngine {
     this.stop();
 
     const now = this.ctx.currentTime;
+    const soloed = model.audioTracks.some((track) => track.solo);
     for (const track of model.audioTracks) {
       if (track.muted || this.muted) continue;
+      if (soloed && !track.solo) continue;
 
       const trackGain = this.ctx.createGain();
       trackGain.gain.value = clamp(track.volume ?? 1, 0, 2);
@@ -150,8 +209,12 @@ export class AudioEngine {
         const clipGain = this.ctx.createGain();
         this.applyEnvelope(clipGain.gain, clip, localStart, when, duration);
 
-        source.connect(clipGain);
-        clipGain.connect(trackGain);
+        const gateGain = this.ctx.createGain();
+        this.applyGate(gateGain.gain, buffer, offset, when, duration, clip.denoise?.gate);
+
+        this.applyTone(source, clip, clipGain);
+        clipGain.connect(gateGain);
+        gateGain.connect(trackGain);
 
         try {
           source.start(when, offset, duration);

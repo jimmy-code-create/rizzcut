@@ -136,6 +136,111 @@ export const EFFECTS = [
     hint: 'CRT lines over the frame.',
     params: [num('amount', 'Amount', 0, 1, 0.01, 0.4), num('spacing', 'Spacing', 2, 16, 1, 4)],
   },
+  {
+    id: 'directionalBlur', name: 'Directional blur', group: 'Blur & sharpen', shader: 24,
+    hint: 'Smears along one angle. Animate the angle for a whip pan.',
+    params: [num('length', 'Length', 0, 40, 1, 12), num('angle', 'Angle', -180, 180, 1, 0)],
+  },
+  {
+    id: 'radialBlur', name: 'Radial blur', group: 'Blur & sharpen', shader: 25,
+    hint: 'Streaks outward from a point. A zoom or impact blur.',
+    params: [num('amount', 'Amount', 0, 1, 0.01, 0.3), num('centerX', 'Centre X', 0, 1, 0.01, 0.5), num('centerY', 'Centre Y', 0, 1, 0.01, 0.5)],
+  },
+  {
+    id: 'autoLevels', name: 'Auto levels', group: 'Colour', shader: 26,
+    hint: 'Stretches the tonal range without clipping the extremes.',
+    params: [num('amount', 'Amount', 0, 1, 0.01, 0.65)],
+  },
+  {
+    id: 'brightnessContrast', name: 'Brightness & contrast', group: 'Colour', shader: 27,
+    hint: 'The blunt instrument: lift, punch and pull the colour out.',
+    params: [num('brightness', 'Brightness', -1, 1, 0.01, 0), num('contrast', 'Contrast', -1, 1, 0.01, 0.2), num('saturation', 'Saturation', -1, 1, 0.01, 0)],
+  },
+  {
+    id: 'exposure', name: 'Exposure', group: 'Colour', shader: 28,
+    hint: 'Stops of light, in the linear sense rather than a brightness offset.',
+    params: [num('stops', 'Stops', -3, 3, 0.05, 0.3)],
+  },
+  {
+    id: 'blackWhite', name: 'Black & white', group: 'Colour', shader: 29,
+    hint: 'Luma-weighted monochrome. Add grain after it for a film still.',
+    params: [num('amount', 'Amount', 0, 1, 0.01, 1)],
+  },
+  {
+    id: 'tint', name: 'Tint', group: 'Colour', shader: 30,
+    hint: 'Pushes the whole frame toward one hue while keeping contrast.',
+    params: [color('color', 'Colour', '#4C7DFF'), num('amount', 'Amount', 0, 1, 0.01, 0.5)],
+  },
+  {
+    id: 'gradientRamp', name: 'Gradient ramp', group: 'Generate', shader: 31,
+    hint: 'A two-colour ramp across the frame, blended over the image.',
+    params: [color('colorA', 'Start', '#0B1026'), color('colorB', 'End', '#FF7A45'), num('angle', 'Angle', -180, 180, 1, 0)],
+  },
+  {
+    id: 'fill', name: 'Fill', group: 'Generate', shader: 32,
+    hint: 'A flat colour wash. Pair with a mask or Blend for a graphic card.',
+    params: [color('color', 'Colour', '#FF7A45'), num('opacity', 'Opacity', 0, 1, 0.01, 0.5)],
+  },
+  {
+    id: 'grid', name: 'Grid', group: 'Generate', shader: 33,
+    hint: 'A clean pixel grid for tech boards and alignment checks.',
+    params: [num('size', 'Cell size', 8, 160, 1, 48), num('thickness', 'Line', 1, 8, 0.5, 1.5), color('color', 'Colour', '#9BD1FF')],
+  },
+  {
+    id: 'lensFlare', name: 'Lens flare', group: 'Light', shader: 34,
+    hint: 'A soft bloom and anamorphic streak from the centre.',
+    params: [color('color', 'Colour', '#FFD6A0'), num('intensity', 'Intensity', 0, 2, 0.05, 0.8), num('size', 'Size', 0.05, 1, 0.01, 0.35)],
+  },
+  {
+    id: 'motionTile', name: 'Motion tile', group: 'Distort', shader: 35,
+    hint: 'Tiles a scaled copy across the frame. Offset animates the pattern.',
+    params: [num('scale', 'Scale', 0.1, 2, 0.01, 0.7), num('offsetX', 'Offset X', -1, 1, 0.01, 0), num('offsetY', 'Offset Y', -1, 1, 0.01, 0)],
+  },
+  {
+    id: 'cartoon', name: 'Cartoon', group: 'Stylize', shader: 36,
+    hint: 'Flat colour bands with dark edges. A cheap cel look.',
+    params: [num('levels', 'Levels', 2, 16, 1, 6), num('edge', 'Edges', 0, 1, 0.01, 0.45)],
+  },
+  {
+    id: 'lumaKey', name: 'Luma key', group: 'Keying', shader: 37,
+    hint: 'Cuts the frame by brightness, keeping the part above the threshold.',
+    params: [num('threshold', 'Threshold', 0, 1, 0.01, 0.2), num('softness', 'Softness', 0, 0.5, 0.01, 0.1)],
+  },
+  {
+    id: 'linearWipe', name: 'Linear wipe', group: 'Transition', shader: 38,
+    hint: 'A straight soft wipe. Animate progress from 0 to 1.',
+    params: [num('progress', 'Progress', 0, 1, 0.01, 0.5), num('angle', 'Angle', -180, 180, 1, 0), num('feather', 'Feather', 0, 0.4, 0.01, 0.08)],
+  },
+  {
+    id: 'blockDissolve', name: 'Block dissolve', group: 'Transition', shader: 39,
+    hint: 'Random blocks appear as progress rises. A digital reveal.',
+    params: [num('progress', 'Progress', 0, 1, 0.01, 0.5), num('blocks', 'Blocks', 4, 80, 1, 28)],
+  },
+  {
+    id: 'dropShadow', name: 'Drop shadow', group: 'Perspective', shader: 40,
+    hint: 'An offset, blurred shadow behind the layer alpha.',
+    params: [color('color', 'Colour', '#000000'), num('distance', 'Distance', 0, 60, 1, 14), num('angle', 'Angle', -180, 180, 1, 135), num('blur', 'Blur', 0, 20, 0.5, 4)],
+  },
+  {
+    id: 'particleField', name: 'Particle field', group: 'Simulation', shader: 41,
+    hint: 'Deterministic drifting particles, no simulation state to reset.',
+    params: [num('density', 'Density', 0, 1, 0.01, 0.35), num('size', 'Size', 1, 24, 0.5, 4), num('speed', 'Speed', 0, 3, 0.05, 0.6), color('color', 'Colour', '#FFE6A6')],
+  },
+  {
+    id: 'polar', name: 'Polar coordinates', group: 'Distort', shader: 42,
+    hint: 'Blends the frame into a circular polar projection.',
+    params: [num('amount', 'Amount', 0, 1, 0.01, 0.5)],
+  },
+  {
+    id: 'magnify', name: 'Magnify', group: 'Distort', shader: 43,
+    hint: 'A clean glass lens over the centre of the frame.',
+    params: [num('amount', 'Amount', 0, 1, 0.01, 0.4), num('radius', 'Radius', 0.05, 1, 0.01, 0.45)],
+  },
+  {
+    id: 'echo', name: 'Echo', group: 'Time', shader: 44,
+    hint: 'Four decaying ghosts trail behind the frame along one angle.',
+    params: [num('offset', 'Offset', 0, 40, 1, 10), num('decay', 'Decay', 0, 0.9, 0.01, 0.45), num('angle', 'Angle', -180, 180, 1, 0)],
+  },
 ];
 
 export const EFFECT_BY_ID = new Map(EFFECTS.map((effect) => [effect.id, effect]));
@@ -268,6 +373,63 @@ export function packEffect(effect) {
     case 'glitch': p[0] = value.amount; p[1] = value.speed; p[2] = value.slices; break;
     case 'vhs': p[0] = value.amount; break;
     case 'scanlines': p[0] = value.amount; p[1] = value.spacing; break;
+    case 'directionalBlur': p[0] = value.length; p[1] = value.angle; break;
+    case 'radialBlur': p[0] = value.amount; p[1] = value.centerX; p[2] = value.centerY; break;
+    case 'autoLevels': p[0] = value.amount; break;
+    case 'brightnessContrast': p[0] = value.brightness; p[1] = value.contrast; p[2] = value.saturation; break;
+    case 'exposure': p[0] = value.stops; break;
+    case 'blackWhite': p[0] = value.amount; break;
+    case 'tint': {
+      const [r, g, b] = rgb(value.color);
+      p[0] = value.amount;
+      q[0] = r; q[1] = g; q[2] = b;
+      break;
+    }
+    case 'gradientRamp': {
+      const [ar, ag, ab] = rgb(value.colorA);
+      const [br, bg, bb] = rgb(value.colorB);
+      p[0] = ar; p[1] = ag; p[2] = ab; p[3] = value.angle;
+      q[0] = br; q[1] = bg; q[2] = bb;
+      break;
+    }
+    case 'fill': {
+      const [r, g, b] = rgb(value.color);
+      p[0] = value.opacity;
+      q[0] = r; q[1] = g; q[2] = b;
+      break;
+    }
+    case 'grid': {
+      const [r, g, b] = rgb(value.color);
+      p[0] = value.size; p[1] = value.thickness;
+      q[0] = r; q[1] = g; q[2] = b;
+      break;
+    }
+    case 'lensFlare': {
+      const [r, g, b] = rgb(value.color);
+      p[0] = value.intensity; p[1] = value.size;
+      q[0] = r; q[1] = g; q[2] = b;
+      break;
+    }
+    case 'motionTile': p[0] = value.scale; p[1] = value.offsetX; p[2] = value.offsetY; break;
+    case 'cartoon': p[0] = value.levels; p[1] = value.edge; break;
+    case 'lumaKey': p[0] = value.threshold; p[1] = value.softness; break;
+    case 'linearWipe': p[0] = value.progress; p[1] = value.angle; p[2] = value.feather; break;
+    case 'blockDissolve': p[0] = value.progress; p[1] = value.blocks; break;
+    case 'dropShadow': {
+      const [r, g, b] = rgb(value.color);
+      p[0] = value.distance; p[1] = value.angle; p[2] = value.blur;
+      q[0] = r; q[1] = g; q[2] = b;
+      break;
+    }
+    case 'particleField': {
+      const [r, g, b] = rgb(value.color);
+      p[0] = value.density; p[1] = value.size; p[2] = value.speed;
+      q[0] = r; q[1] = g; q[2] = b;
+      break;
+    }
+    case 'polar': p[0] = value.amount; break;
+    case 'magnify': p[0] = value.amount; p[1] = value.radius; break;
+    case 'echo': p[0] = value.offset; p[1] = value.decay; p[2] = value.angle; break;
     default: break;
   }
   return { shader: spec.shader, p, q, mix };

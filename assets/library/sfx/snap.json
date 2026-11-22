@@ -1,0 +1,15 @@
+{
+  "id": "sfx/snap",
+  "name": "Snap",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A tight filtered crack over a tiny pitch-dropping thump. A crisp point of emphasis.",
+  "tags": ["accent", "cut", "percussive"],
+  "mood": ["crisp", "dry"],
+  "duration": { "default": 350, "min": 80, "max": 900, "unit": "ms" },
+  "params": [
+    { "key": "pitch", "label": "Pitch", "type": "number", "default": 1, "min": 0.6, "max": 1.8, "step": 0.01, "description": "Scales the crack and thump." },
+    { "key": "length", "label": "Length", "type": "number", "default": 350, "min": 80, "max": 900, "step": 10, "description": "Synthesis length in ms." }
+  ],
+  "implementation": { "module": "js/audio/sfx.js", "preset": "snap", "stretchToClip": true }
+}

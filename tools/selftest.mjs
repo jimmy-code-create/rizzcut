@@ -2,7 +2,7 @@
 /**
  * Node self-test, no browser and no dependencies.
  *
- *   1. the library catalog and its twenty-four files agree with each other
+ *   1. the library catalog and its thirty-two files agree with each other
  *   2. every library id named in the schema resolves to a file
  *   3. all six examples validate
  *   4. injected mistakes are rejected with a useful message
@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { catalogFromAssets, formatValidation, validateProject } from '../js/timeline/validate.js';
 import { parseCaptions, timeToMs } from '../js/ui/captions-dialog.js';
 import { OPERATIONS, applyOperations, describeProject } from '../js/ai/ops.js';
-import { EFFECTS, EFFECT_TYPES, checkEffect, effectDefaults } from '../js/render/effect-catalog.js';
+import { createDocument } from '../js/project/doc.js';
+import { EFFECTS, EFFECT_TYPES, checkEffect, effectDefaults, packEffect } from '../js/render/effect-catalog.js';
 import { buildLut, curveTable, hslToRgb, rgbToHsl } from '../js/render/grade.js';
 import { LOOKS, activeLook, lookPatch } from '../js/render/looks.js';
 import { MOTION_PRESETS, motionKeyframes } from '../js/render/motion.js';
@@ -38,7 +39,7 @@ console.log('\nLibrary');
 /* -------------------------------------------------------------------------- */
 
 const index = await readJson('assets/library/index.json');
-expect('index declares twenty-four assets', index.assets.length === 24, `got ${index.assets.length}`);
+expect('index declares thirty-two assets', index.assets.length === 32, `got ${index.assets.length}`);
 
 const assets = [];
 for (const entry of index.assets) {
@@ -73,10 +74,10 @@ for (const entry of index.assets) {
 const counts = assets.reduce((acc, asset) => ({ ...acc, [asset.category]: (acc[asset.category] ?? 0) + 1 }), {});
 expect('eight text animations', counts['text-animation'] === 8, JSON.stringify(counts));
 expect('eight transitions', counts.transition === 8, JSON.stringify(counts));
-expect('eight sound effects', counts.sfx === 8, JSON.stringify(counts));
+expect('sixteen sound effects', counts.sfx === 16, JSON.stringify(counts));
 
 const catalog = catalogFromAssets(assets);
-expect('catalog resolves twenty-four ids', catalog.size === 24, `got ${catalog.size}`);
+expect('catalog resolves thirty-two ids', catalog.size === 32, `got ${catalog.size}`);
 
 /* -------------------------------------------------------------------------- */
 console.log('\nSchema enums');
@@ -88,8 +89,12 @@ const enumIds = new Set([
   ...schema.$defs.textAnimation.properties.asset.enum,
   ...schema.$defs.audioClip.properties.sound.properties.asset.enum,
 ]);
-expect('schema names twenty-four assets', enumIds.size === 24, `got ${enumIds.size}`);
+expect('schema names thirty-two assets', enumIds.size === 32, `got ${enumIds.size}`);
 for (const id of enumIds) expect(`schema enum ${id} resolves to a file`, catalog.has(id));
+const schemaEffects = new Set(schema.$defs.visualEffects.properties.effects.items.properties.type.enum);
+const missingEffectEnums = EFFECT_TYPES.filter((id) => !schemaEffects.has(id));
+expect('the schema names every effect in the catalogue', missingEffectEnums.length === 0, `missing: ${missingEffectEnums.join(', ')}`);
+expect('the schema lists no retired effect ids', [...schemaEffects].every((id) => EFFECT_TYPES.includes(id)), [...schemaEffects].filter((id) => !EFFECT_TYPES.includes(id)).join(', '));
 
 /* -------------------------------------------------------------------------- */
 console.log('\nExamples');
@@ -204,6 +209,76 @@ const speedProject = clone();
 speedProject.tracks[0].clips[0].keyframes = { speed: [{ t: 0, v: 0.5 }, { t: 900, v: 2 }] };
 expect('a speed ramp validates', validateProject(speedProject, catalog).ok);
 
+const layerProject = clone();
+layerProject.tracks[0].hidden = true;
+layerProject.tracks[0].locked = true;
+layerProject.tracks[0].solo = true;
+layerProject.tracks[0].clips[0].overlay = {
+  x: 0.6, y: 0.62, width: 0.34, height: 0.34, radius: 16,
+  borderColor: '#FFFFFF', borderWidth: 4, shadow: 0.4, shadowBlur: 30, opacity: 1,
+};
+const layerResult = validateProject(layerProject, catalog);
+expect('layers, overlay and border validate', layerResult.ok, formatValidation(layerResult, 4).join(' | '));
+
+rejects('an overlay that leaves the canvas', (p) => {
+  p.tracks[0].clips[0].overlay = { x: 0.8, y: 0, width: 0.4, height: 0.4 };
+}, 'x + width must not exceed 1');
+
+rejects('a hidden flag that is not a boolean', (p) => {
+  p.tracks[0].hidden = 'yes';
+}, 'must be a boolean');
+
+const textClip = clone().tracks.flatMap((track) => track.clips).find((clip) => clip.type === 'text');
+const typeProject = clone();
+const typeClip = typeProject.tracks.flatMap((track) => track.clips).find((clip) => clip.type === 'text');
+typeClip.style.stroke = { color: '#05070C', width: 0.055 };
+typeClip.style.shadow = { color: '#000000', blur: 12, x: 0, y: 6 };
+typeClip.style.plate = { color: '#05070C', opacity: 0.62, padding: 0.06, radius: 18 };
+const typeResult = validateProject(typeProject, catalog);
+expect('text outline, shadow and plate validate', Boolean(textClip) && typeResult.ok, formatValidation(typeResult, 4).join(' | '));
+
+rejects('a text outline that is too wide', (p) => {
+  const clip = p.tracks.flatMap((track) => track.clips).find((item) => item.type === 'text');
+  clip.style.stroke = { color: '#000000', width: 0.5 };
+}, 'between 0 and 0.2');
+
+const audioClip = clone().tracks.flatMap((track) => track.clips).find((clip) => clip.type === 'audio');
+const audioProject = clone();
+const audioTarget = audioProject.tracks.flatMap((track) => track.clips).find((clip) => clip.type === 'audio');
+audioTarget.denoise = { amount: 0.6, highpass: 120, gate: 0.5 };
+audioTarget.eq = { low: -3, mid: 2, high: 1.5 };
+const audioResult = validateProject(audioProject, catalog);
+expect('audio denoise and EQ validate', Boolean(audioClip) && audioResult.ok, formatValidation(audioResult, 4).join(' | '));
+
+const layerDoc = createDocument({
+  catalog,
+  library: { byId: new Map(assets.map((asset) => [asset.id, asset])) },
+});
+layerDoc.load(clone(), 'layer-test');
+expect('the document refuses a clip edit on a locked track', (() => {
+  layerDoc.setTrackFlag('titles', 'locked', true);
+  const blocked = layerDoc.updateClip('hero', { opacity: 0.5 });
+  const allowed = layerDoc.setTrackFlag('titles', 'locked', false);
+  return !blocked.ok && blocked.message.includes('locked') && allowed.ok;
+})());
+expect('the document toggles hidden and solo through setTrackFlag', (() => {
+  const hidden = layerDoc.setTrackFlag('titles', 'hidden', true);
+  const solo = layerDoc.setTrackFlag('titles', 'solo', true);
+  const model = layerDoc.model.tracks.find((track) => track.id === 'titles');
+  layerDoc.setTrackFlag('titles', 'hidden', false);
+  layerDoc.setTrackFlag('titles', 'solo', false);
+  return hidden.ok && solo.ok && model.hidden && model.solo;
+})());
+expect('the document accepts an overlay and text treatment', layerDoc.updateClip('hero', {
+  overlay: { x: 0.6, y: 0.6, width: 0.34, height: 0.34, borderWidth: 4, borderColor: '#FFFFFF' },
+  style: { ...typeClip.style, stroke: { color: '#FFFFFF', width: 0.04 } },
+}).ok);
+
+rejects('a gate outside 0 to 1', (p) => {
+  const clip = p.tracks.flatMap((track) => track.clips).find((item) => item.type === 'audio');
+  clip.denoise = { amount: 0.5, highpass: 80, gate: 2 };
+}, 'between 0 and 1');
+
 /* -------------------------------------------------------------------------- */
 console.log('\nColour suite');
 /* -------------------------------------------------------------------------- */
@@ -226,11 +301,17 @@ gradeClip.effects = [
 const gradeResult = validateProject(gradeProject, catalog);
 expect('a full colour suite and effect stack validates', gradeResult.ok, formatValidation(gradeResult, 4).join(' | '));
 
-expect(`the effect catalogue lists ${EFFECTS.length} effects`, EFFECTS.length >= 24, `got ${EFFECTS.length}`);
+expect(`the effect catalogue lists ${EFFECTS.length} effects`, EFFECTS.length === 45, `got ${EFFECTS.length}`);
 expect('every effect id is unique', new Set(EFFECT_TYPES).size === EFFECT_TYPES.length);
 expect('every effect declares defaults that pass its own checker', EFFECTS.every((effect) => checkEffect({
   type: effect.id, ...effectDefaults(effect.id),
 }).length === 0));
+expect('every effect packs finite shader uniforms', EFFECTS.every((effect) => {
+  const packed = packEffect({ type: effect.id, ...effectDefaults(effect.id) });
+  return packed && Number.isInteger(packed.shader) && packed.shader >= 0
+    && [...packed.p, ...packed.q].every((value) => Number.isFinite(value));
+}));
+expect('effect shader ids are unique', new Set(EFFECTS.map((effect) => effect.shader)).size === EFFECTS.length);
 
 expect('every look resolves to a patch', LOOKS.every((look) => look.id === 'original' || lookPatch(look.id) !== null));
 const lookResults = LOOKS.filter((look) => look.id !== 'original').map((look) => {
@@ -394,6 +475,11 @@ const beforeBad = JSON.stringify(coverProject);
 const badEdit = applyOperations(coverProject, [{ op: 'addClip', track: 'overlay', media: 'iris', at: 1000, duration: 1000 }], { catalog });
 expect('an overlapping clip is refused with the operation index', !badEdit.ok && badEdit.errors[0].op === 0 && /busy/.test(badEdit.errors[0].message), JSON.stringify(badEdit.errors));
 expect('a failed list changes nothing', JSON.stringify(coverProject) === beforeBad);
+
+const layeredSound = applyOperations(coverProject, [{ op: 'addClip', track: 'sound', sound: { asset: 'sfx/click' }, at: 6000, duration: 500 }], { catalog });
+expect('sounds layer freely on one track', layeredSound.ok, JSON.stringify(layeredSound.errors));
+const retoneSound = applyOperations(coverProject, [{ op: 'updateClip', clipId: 'whoosh', patch: { denoise: { amount: 0.6, highpass: 120, gate: 0.5 }, eq: { low: -2, mid: 1, high: 2 } } }], { catalog });
+expect('an overlapped sound can still be retoned', retoneSound.ok, JSON.stringify(retoneSound.errors));
 
 const unknownOp = applyOperations(coverProject, [{ op: 'make-it-pop' }], { catalog });
 expect('an unknown operation names the alternatives', !unknownOp.ok && /unknown operation/.test(unknownOp.errors[0].message) && /addClip/.test(unknownOp.errors[0].message));

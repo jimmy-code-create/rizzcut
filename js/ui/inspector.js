@@ -161,19 +161,164 @@ function segment(options, value, onPick) {
   return wrap;
 }
 
+function hexToHsl(hex) {
+  const raw = String(hex || '#000000').replace('#', '');
+  const r = (parseInt(raw.slice(0, 2), 16) || 0) / 255;
+  const g = (parseInt(raw.slice(2, 4), 16) || 0) / 255;
+  const b = (parseInt(raw.slice(4, 6), 16) || 0) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l: l * 100 };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { h: (h / 6) * 360, s: s * 100, l: l * 100 };
+}
+
+function hslToHex(h, s, l) {
+  const sat = Math.max(0, Math.min(100, s)) / 100;
+  const light = Math.max(0, Math.min(100, l)) / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = sat * Math.min(light, 1 - light);
+  const f = (n) => light - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const to = (v) => Math.round(v * 255).toString(16).padStart(2, '0');
+  return `#${to(f(0))}${to(f(8))}${to(f(4))}`.toUpperCase();
+}
+
+const COLOR_PALETTE = ['#FFFFFF', '#0B1026', '#FF5A4E', '#FF9A3C', '#FFD166', '#8CE99A', '#4FD6A8', '#22D3EE', '#4C7DFF', '#A78BFA', '#FF7AB6', '#7C8798'];
+
 function colorInput(value, onPick) {
   const build = inspectorBuild;
-  const wrap = el('span', 'color-field');
-  const input = el('input', 'color-field__swatch');
-  input.type = 'color';
-  input.value = String(value || '#07070B').toLowerCase();
-  input.setAttribute('aria-label', 'Colour');
-  input.addEventListener('change', () => {
+  const initial = /^#[0-9a-fA-F]{6}$/.test(String(value)) ? String(value).toUpperCase() : '#FFFFFF';
+  const state = hexToHsl(initial);
+  const details = el('details', 'color-pro');
+  const summary = el('summary', 'color-pro__summary');
+  const swatch = el('span', 'color-pro__swatch');
+  swatch.style.background = initial;
+  const hexLabel = el('span', 'color-pro__hex', initial);
+  summary.append(swatch, hexLabel);
+  details.append(summary);
+
+  const panel = el('div', 'color-pro__panel');
+  const preview = el('div', 'color-pro__preview');
+  const previewSwatch = el('span', 'color-pro__big');
+  const native = el('input', 'color-pro__native');
+  native.type = 'color';
+  native.value = initial.toLowerCase();
+  native.setAttribute('aria-label', 'System colour picker');
+  const hexInput = el('input', 'color-pro__input');
+  hexInput.type = 'text';
+  hexInput.value = initial;
+  hexInput.maxLength = 7;
+  hexInput.setAttribute('aria-label', 'Hex colour');
+
+  const commit = (hex) => {
     if (build !== inspectorBuild) return;
-    onPick(input.value.toUpperCase());
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+    onPick(hex.toUpperCase());
+  };
+  const show = () => {
+    const hex = hslToHex(state.h, state.s, state.l);
+    previewSwatch.style.background = hex;
+    hexLabel.textContent = hex;
+    swatch.style.background = hex;
+    native.value = hex.toLowerCase();
+    hexInput.value = hex;
+    return hex;
+  };
+
+  const slider = (label, key, min, max, unit) => {
+    const row = el('label', 'color-pro__slider');
+    const head = el('span', 'color-pro__slider-head');
+    const output = el('span', 'color-pro__slider-value', `${Math.round(state[key])}${unit}`);
+    head.append(el('span', null, label), output);
+    const input = el('input', 'range');
+    input.type = 'range';
+    input.min = String(min);
+    input.max = String(max);
+    input.step = '1';
+    input.value = String(Math.round(state[key]));
+    input.addEventListener('input', () => {
+      state[key] = Number(input.value);
+      output.textContent = `${Math.round(state[key])}${unit}`;
+      show();
+    });
+    input.addEventListener('change', () => commit(show()));
+    row.append(head, input);
+    return row;
+  };
+
+  const previewRow = el('div', 'color-pro__preview-row');
+  previewRow.append(previewSwatch, native, hexInput);
+  preview.append(previewRow);
+  panel.append(preview);
+  panel.append(
+    slider('Hue', 'h', 0, 360, '°'),
+    slider('Saturation', 's', 0, 100, '%'),
+    slider('Lightness', 'l', 0, 100, '%'),
+  );
+
+  const palette = el('div', 'color-pro__palette');
+  for (const color of COLOR_PALETTE) {
+    const button = el('button', 'color-pro__chip');
+    button.type = 'button';
+    button.style.background = color;
+    button.title = color;
+    button.setAttribute('aria-label', `Use ${color}`);
+    button.addEventListener('click', () => {
+      const next = hexToHsl(color);
+      state.h = next.h; state.s = next.s; state.l = next.l;
+      show();
+      commit(color);
+    });
+    palette.append(button);
+  }
+  panel.append(palette);
+
+  if (typeof window !== 'undefined' && 'EyeDropper' in window) {
+    const dropper = el('button', 'color-pro__dropper', 'Pick from screen');
+    dropper.type = 'button';
+    dropper.addEventListener('click', async () => {
+      try {
+        const result = await new window.EyeDropper().open();
+        if (!result?.sRGBHex) return;
+        const next = hexToHsl(result.sRGBHex);
+        state.h = next.h; state.s = next.s; state.l = next.l;
+        show();
+        commit(result.sRGBHex);
+      } catch {
+        // The user cancelled; leave the current colour alone.
+      }
+    });
+    panel.append(dropper);
+  }
+
+  native.addEventListener('change', () => {
+    const next = hexToHsl(native.value);
+    state.h = next.h; state.s = next.s; state.l = next.l;
+    show();
+    commit(native.value);
   });
-  wrap.append(input, el('span', 'color-field__hex', String(value || '#07070B').toUpperCase()));
-  return wrap;
+  hexInput.addEventListener('change', () => {
+    let raw = hexInput.value.trim();
+    if (!raw.startsWith('#')) raw = `#${raw}`;
+    if (!/^#[0-9a-fA-F]{6}$/.test(raw)) {
+      hexInput.value = hexLabel.textContent;
+      return;
+    }
+    const next = hexToHsl(raw);
+    state.h = next.h; state.s = next.s; state.l = next.l;
+    show();
+    commit(raw);
+  });
+
+  details.append(panel);
+  show();
+  return details;
 }
 
 function field(label, control, hint) {
@@ -701,6 +846,61 @@ export function createInspector({
     if (quick.childElementCount) timing.body.append(quick);
     root.append(timing.wrap);
 
+    if (clip.type !== 'audio') {
+      const overlay = section('Overlay', clip.overlay ? 'picture in picture' : 'full frame');
+      const preset = (patch, label) => {
+        report(doc.updateClip(clip.id, { overlay: patch }), label);
+      };
+      const presets = el('div', 'btn-row btn-row--wrap');
+      presets.append(
+        actionButton('PIP', 'layers', () => preset({ x: 0.62, y: 0.61, width: 0.34, height: 0.34, radius: 16, borderColor: '#FFFFFF', borderWidth: 4, shadow: 0.45, shadowBlur: 30, opacity: 1 }, 'Picture-in-picture applied')),
+        actionButton('Left split', 'layers', () => preset({ x: 0.04, y: 0.08, width: 0.44, height: 0.84, radius: 10, borderColor: '#FFFFFF', borderWidth: 0, shadow: 0.2, shadowBlur: 20, opacity: 1 }, 'Left split applied')),
+        actionButton('Full frame', 'frame', () => report(doc.updateClip(clip.id, { overlay: undefined }), 'Overlay removed')),
+      );
+      overlay.body.append(presets);
+      if (clip.overlay) {
+        const o = clip.overlay;
+        const overlayGrid = el('div', 'insp-grid');
+        overlayGrid.append(
+          field('X', numberInput(Math.round((o.x ?? 0) * 100), { min: 0, max: 100, step: 1, unit: '%' }, (x) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, x: x / 100 } }), 'Overlay moved');
+          })),
+          field('Y', numberInput(Math.round((o.y ?? 0) * 100), { min: 0, max: 100, step: 1, unit: '%' }, (y) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, y: y / 100 } }), 'Overlay moved');
+          })),
+          field('Width', numberInput(Math.round((o.width ?? 0.38) * 100), { min: 2, max: 100, step: 1, unit: '%' }, (width) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, width: width / 100 } }), 'Overlay width changed');
+          })),
+          field('Height', numberInput(Math.round((o.height ?? 0.38) * 100), { min: 2, max: 100, step: 1, unit: '%' }, (height) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, height: height / 100 } }), 'Overlay height changed');
+          })),
+        );
+        overlay.body.append(overlayGrid);
+        overlay.body.append(field('Border', colorInput(o.borderColor ?? '#FFFFFF', (borderColor) => {
+          report(doc.updateClip(clip.id, { overlay: { ...o, borderColor, borderWidth: o.borderWidth || 4 } }), 'Overlay border colour changed');
+        })));
+        const borderGrid = el('div', 'insp-grid');
+        borderGrid.append(
+          field('Border width', numberInput(o.borderWidth ?? 0, { min: 0, max: 64, step: 1, unit: 'px' }, (borderWidth) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, borderWidth } }), 'Overlay border changed');
+          })),
+          field('Corner', numberInput(o.radius ?? 0, { min: 0, max: 200, step: 1, unit: 'px' }, (radius) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, radius } }), 'Overlay corners changed');
+          })),
+          field('Shadow', numberInput(Math.round((o.shadow ?? 0) * 100), { min: 0, max: 100, step: 1, unit: '%' }, (shadow) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, shadow: shadow / 100 } }), 'Overlay shadow changed');
+          })),
+          field('Opacity', numberInput(Math.round((o.opacity ?? 1) * 100), { min: 0, max: 100, step: 1, unit: '%' }, (opacity) => {
+            report(doc.updateClip(clip.id, { overlay: { ...o, opacity: opacity / 100 } }), 'Overlay opacity changed');
+          })),
+        );
+        overlay.body.append(borderGrid);
+      } else {
+        overlay.body.append(el('p', 'insp-note', 'Pick a preset, drag the layer on the monitor to place it, or hold Shift while dragging to resize.'));
+      }
+      root.append(overlay.wrap);
+    }
+
     if (clip.type === 'text') {
       const content = section('Text');
       content.body.append(field('Content', textInput(clip.text, (text) => {
@@ -766,6 +966,47 @@ export function createInspector({
         report(doc.updateClip(clip.id, { style: { ...clip.style, lineHeight } }), 'Line height changed');
       })));
       root.append(content.wrap);
+
+      const outline = section('Text treatment', 'outline, shadow, plate');
+      const stroke = clip.style.stroke ?? { color: '#05070C', width: 0 };
+      const shadow = clip.style.shadow ?? { color: '#000000', blur: 12, x: 0, y: 6 };
+      const plate = clip.style.plate ?? { color: '#05070C', opacity: 0.62, padding: 0.06, radius: 18 };
+      const patchStyle = (key, value, message) => {
+        report(doc.updateClip(clip.id, { style: { ...clip.style, [key]: value } }), message);
+      };
+      outline.body.append(field('Outline colour', colorInput(stroke.color, (color) => {
+        patchStyle('stroke', { ...stroke, color, width: stroke.width || 0.055 }, 'Text outline colour changed');
+      })));
+      outline.body.append(rangeField('Outline width', stroke.width ?? 0, {
+        min: 0, max: 0.2, step: 0.005, format: (v) => `${Math.round(v * 100)}%`,
+      }, (width) => patchStyle('stroke', { ...stroke, width }, 'Text outline width changed')));
+      outline.body.append(field('Shadow colour', colorInput(shadow.color, (color) => {
+        patchStyle('shadow', { ...shadow, color }, 'Text shadow colour changed');
+      })));
+      const shadowGrid = el('div', 'insp-grid');
+      shadowGrid.append(
+        field('Shadow blur', numberInput(shadow.blur ?? 0, { min: 0, max: 60, step: 1, unit: 'px' }, (blur) => {
+          patchStyle('shadow', { ...shadow, blur }, 'Text shadow blur changed');
+        })),
+        field('Shadow Y', numberInput(shadow.y ?? 0, { min: -60, max: 60, step: 1, unit: 'px' }, (y) => {
+          patchStyle('shadow', { ...shadow, y }, 'Text shadow moved');
+        })),
+      );
+      outline.body.append(shadowGrid);
+      outline.body.append(field('Plate colour', colorInput(plate.color, (color) => {
+        patchStyle('plate', { ...plate, color }, 'Text plate colour changed');
+      })));
+      const plateGrid = el('div', 'insp-grid');
+      plateGrid.append(
+        field('Plate opacity', numberInput(Math.round((plate.opacity ?? 0.62) * 100), { min: 0, max: 100, step: 1, unit: '%' }, (opacity) => {
+          patchStyle('plate', { ...plate, opacity: opacity / 100 }, 'Text plate opacity changed');
+        })),
+        field('Plate padding', numberInput(Math.round((plate.padding ?? 0.06) * 100), { min: 0, max: 50, step: 1, unit: '%' }, (padding) => {
+          patchStyle('plate', { ...plate, padding: padding / 100 }, 'Text plate padding changed');
+        })),
+      );
+      outline.body.append(plateGrid);
+      root.append(outline.wrap);
 
       const box = section('Text box');
       const boxGrid = el('div', 'insp-grid');
@@ -869,6 +1110,7 @@ export function createInspector({
       audio.body.append(...paramFields(clip.sound.asset, clip.sound.params ?? {}, (params) => {
         report(doc.updateClip(clip.id, { sound: { ...clip.sound, params } }), 'Sound parameter changed');
       }));
+      appendAudioProcessing(audio.body);
       root.append(audio.wrap);
     }
 
@@ -1541,8 +1783,33 @@ export function createInspector({
       report(doc.updateClip(clip.id, { trimStart }), 'Trim in changed');
     })));
     wrap.body.append(grid);
-    wrap.body.append(el('p', 'insp-note', 'Volume keyframes and fades are applied live and in the export.'));
+    appendAudioProcessing(wrap.body);
+    wrap.body.append(el('p', 'insp-note', 'Volume keyframes, fades, denoise and EQ are applied live and in the export.'));
     root.append(wrap.wrap);
+  }
+
+  /** Denoise and EQ controls shared by imported audio and synthesized SFX. */
+  function appendAudioProcessing(body) {
+    const denoise = clip.denoise ?? { amount: 0, highpass: 80, gate: 0 };
+    body.append(el('p', 'insp-note', 'Denoise combines a high-pass filter with a level gate that closes between sounds.'));
+    body.append(rangeField('Denoise', denoise.amount ?? 0, {
+      min: 0, max: 1, step: 0.01, format: formatPercent,
+    }, (amount) => report(doc.updateClip(clip.id, { denoise: { ...denoise, amount } }), 'Denoise changed')));
+    body.append(rangeField('High-pass', denoise.highpass ?? 80, {
+      min: 20, max: 400, step: 5, format: (v) => `${Math.round(v)} Hz`,
+    }, (highpass) => report(doc.updateClip(clip.id, { denoise: { ...denoise, highpass } }), 'High-pass changed')));
+    body.append(rangeField('Gate', denoise.gate ?? 0, {
+      min: 0, max: 1, step: 0.01, format: formatPercent,
+    }, (gate) => report(doc.updateClip(clip.id, { denoise: { ...denoise, gate } }), 'Noise gate changed')));
+
+    const eq = clip.eq ?? { low: 0, mid: 0, high: 0 };
+    const eqGrid = el('div', 'insp-grid');
+    for (const [key, label] of [['low', 'Low'], ['mid', 'Mid'], ['high', 'High']]) {
+      eqGrid.append(field(`${label} dB`, numberInput(eq[key] ?? 0, { min: -12, max: 12, step: 0.5, unit: 'dB' }, (value) => {
+        report(doc.updateClip(clip.id, { eq: { ...eq, [key]: value } }), `${label} EQ changed`);
+      })));
+    }
+    body.append(eqGrid);
   }
 
   // Re-binding the property picker needs a fresh panel; the caller supplies it.

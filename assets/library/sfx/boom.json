@@ -1,0 +1,15 @@
+{
+  "id": "sfx/boom",
+  "name": "Boom",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A long sub sine with a low-passed rumble bed. A cinematic tail for a logo or title.",
+  "tags": ["low", "impact", "trailer"],
+  "mood": ["cinematic", "heavy"],
+  "duration": { "default": 2200, "min": 300, "max": 5000, "unit": "ms" },
+  "params": [
+    { "key": "depth", "label": "Depth", "type": "number", "default": 46, "min": 24, "max": 90, "step": 1, "description": "Final sub frequency in Hz." },
+    { "key": "length", "label": "Length", "type": "number", "default": 2200, "min": 300, "max": 5000, "step": 10, "description": "Synthesis length in ms." }
+  ],
+  "implementation": { "module": "js/audio/sfx.js", "preset": "boom", "stretchToClip": true }
+}

@@ -19,6 +19,10 @@ function findRawClip(project, clipId) {
   return null;
 }
 
+function assertUnlocked(track) {
+  if (track.locked) throw new Error(`Track "${track.name ?? track.id}" is locked`);
+}
+
 function normalizeClip(clip, projectDuration) {
   clip.start = clampInt(clip.start ?? 0, 0, 600000);
   clip.duration = clampInt(clip.duration ?? 1000, 50, 600000);
@@ -108,6 +112,7 @@ export function createDocument({ catalog, library }) {
   let source = '';
   let selectedClipId = null;
   let savedJson = '';
+  let gestureBefore = null;
   const undoStack = [];
   const redoStack = [];
   const listeners = new Set();
@@ -154,7 +159,7 @@ export function createDocument({ catalog, library }) {
 
   /* ------------------------------------------------------------------ updates */
 
-  function update(mutator) {
+  function update(mutator, record = true) {
     if (!raw) return { ok: false, message: 'No project loaded' };
 
     const before = JSON.stringify(raw);
@@ -171,7 +176,7 @@ export function createDocument({ catalog, library }) {
     }
 
     const after = JSON.stringify(draft);
-    if (after !== before) {
+    if (after !== before && record) {
       undoStack.push(before);
       if (undoStack.length > 80) undoStack.shift();
       redoStack.length = 0;
@@ -232,16 +237,32 @@ export function createDocument({ catalog, library }) {
 
   /* -------------------------------------------------------------------- clips */
 
-  function updateClip(clipId, patch) {
+  function updateClip(clipId, patch, record = true) {
     return update((project) => {
       const found = findRawClip(project, clipId);
       if (!found) throw new Error('That clip no longer exists');
+      assertUnlocked(found.track);
       for (const [key, value] of Object.entries(patch)) {
         if (value === undefined) delete found.clip[key];
         else found.clip[key] = clone(value);
       }
       normalizeClip(found.clip, project.duration);
-    });
+    }, record);
+  }
+
+  /** One undo entry for a drag: begin before moving, end after the last move. */
+  function beginGesture() {
+    gestureBefore = raw ? JSON.stringify(raw) : null;
+  }
+
+  function endGesture() {
+    if (gestureBefore && raw && JSON.stringify(raw) !== gestureBefore) {
+      undoStack.push(gestureBefore);
+      if (undoStack.length > 80) undoStack.shift();
+      redoStack.length = 0;
+    }
+    gestureBefore = null;
+    notify();
   }
 
   function deleteClip(clipId) {
@@ -249,6 +270,7 @@ export function createDocument({ catalog, library }) {
       for (const track of project.tracks) {
         const index = track.clips.findIndex((clip) => clip.id === clipId);
         if (index >= 0) {
+          assertUnlocked(track);
           track.clips.splice(index, 1);
           return;
         }
@@ -264,6 +286,7 @@ export function createDocument({ catalog, library }) {
     const result = update((project) => {
       const found = findRawClip(project, clipId);
       if (!found) throw new Error('That clip no longer exists');
+      assertUnlocked(found.track);
       const copy = clone(found.clip);
       created = uniqueClipId(project, `${found.clip.id}-copy`);
       copy.id = created;
@@ -283,6 +306,7 @@ export function createDocument({ catalog, library }) {
   function splitClip(clipId, atMs) {
     const found = findClip(clipId);
     if (!found) return { ok: false, message: 'Select a clip to split' };
+    if (found.track.locked) return { ok: false, message: 'Unlock the track before splitting' };
     const cut = clampInt(atMs, found.clip.start + 100, found.clip.start + found.clip.duration - 100);
     if (cut <= found.clip.start + 50 || cut >= found.clip.start + found.clip.duration - 50) {
       return { ok: false, message: 'Put the playhead inside the clip first' };
@@ -684,6 +708,16 @@ export function createDocument({ catalog, library }) {
     });
   }
 
+  function setTrackFlag(trackId, key, value) {
+    if (!['hidden', 'locked', 'solo'].includes(key)) return { ok: false, message: 'Unknown track flag' };
+    return update((project) => {
+      const track = project.tracks.find((item) => item.id === trackId);
+      if (!track) throw new Error('That track no longer exists');
+      if (value) track[key] = true;
+      else delete track[key];
+    });
+  }
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -714,6 +748,9 @@ export function createDocument({ catalog, library }) {
     clearKeyframes,
     addCaptions,
     setTrackMuted,
+    setTrackFlag,
+    beginGesture,
+    endGesture,
     get raw() {
       return raw;
     },

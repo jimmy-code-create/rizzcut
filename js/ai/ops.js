@@ -54,10 +54,10 @@ export const OPERATIONS = [
   { name: 'removeMedia', summary: 'Drop a media item that no clip uses.', params: { media: 'media id' } },
   { name: 'addTrack', summary: 'Add a track, appended on top by default (index 0 paints first, at the bottom).', params: { type: 'video | text | audio', id: 'string', name: 'string', at: 'index, default: on top' } },
   { name: 'orderTracks', summary: 'Set the paint order. Later tracks draw over earlier ones; audio is never painted.', params: { order: 'array of every track id, bottom first' } },
-  { name: 'setTrack', summary: 'Rename or mute a track, or set its volume.', params: { track: 'track id', name: 'string', muted: 'boolean', volume: '0-2' } },
+  { name: 'setTrack', summary: 'Rename, mute, hide, lock or solo a track, or set its volume.', params: { track: 'track id', name: 'string', muted: 'boolean', hidden: 'boolean', locked: 'boolean', solo: 'boolean', volume: '0-2' } },
   { name: 'removeTrack', summary: 'Remove a track (must be empty unless force is true).', params: { track: 'track id', force: 'boolean' } },
   { name: 'addClip', summary: 'Add a text, video, image or audio clip. Type is inferred from the track and media; sensible text styling is applied when omitted. Pass transition:{asset, duration} to open on a transition that overlaps the previous clip.', params: { track: 'track id or type', at: 'ms or "end"', duration: 'ms', text: 'string', media: 'media id', sound: '{asset, params}', style: 'object', box: 'object', fit: 'cover | contain | stretch | blur', transition: '{asset, duration, params}' } },
-  { name: 'updateClip', summary: 'Deep-merge any clip field: transform, style, opacity, fit, speed, crop, flip, grade, curves, wheels, hsl, effects, mask, key, blend, transition, animation. null deletes a field.', params: { clipId: 'string', patch: 'object' } },
+  { name: 'updateClip', summary: 'Deep-merge any clip field: transform, style (including stroke/shadow/plate), opacity, fit, speed, crop, flip, grade, curves, wheels, hsl, effects, overlay, denoise, eq, mask, key, blend, transition, animation. null deletes a field.', params: { clipId: 'string', patch: 'object' } },
   { name: 'setGrade', summary: `Replace the colour grade (${GRADE_KEYS.join(', ')}). null clears it.`, params: { clipId: 'string', grade: 'object | null' } },
   { name: 'setEffects', summary: `Replace the ordered effect stack (max ${MAX_EFFECTS}). null clears it. Unknown types and out-of-range parameters are rejected.`, params: { clipId: 'string', effects: `array of {type: ${EFFECT_TYPES.slice(0, 6).join(' | ')} | …}` } },
   { name: 'addEffect', summary: 'Append one effect to the stack; omitted parameters take their defaults.', params: { clipId: 'string', type: EFFECT_TYPES.join(' | '), params: 'object' } },
@@ -138,6 +138,7 @@ function overlaps(track, start, duration, ignoreId = null) {
 }
 
 function requireFree(track, start, duration, ignoreId = null) {
+  if (track.type === 'audio') return; // sounds layer freely, matching the validator
   const clash = overlaps(track, start, duration, ignoreId);
   if (clash) {
     const ranges = [...track.clips]
@@ -188,8 +189,8 @@ function merge(target, patch) {
 const TEXT_KEYS = ['text', 'style', 'box', 'animateIn', 'animateOut'];
 const VIDEO_KEYS = ['media', 'fit', 'trimStart', 'speed', 'loop', 'muted', 'freeze', 'reverse'];
 const IMAGE_KEYS = ['media', 'fit'];
-const AUDIO_KEYS = ['media', 'sound', 'volume', 'fadeIn', 'fadeOut', 'trimStart', 'muted'];
-const COMMON_KEYS = ['opacity', 'transform', 'keyframes', 'transitionIn', 'crop', 'flip', 'grade', 'mask', 'key', 'blend'];
+const AUDIO_KEYS = ['media', 'sound', 'volume', 'fadeIn', 'fadeOut', 'trimStart', 'muted', 'denoise', 'eq'];
+const COMMON_KEYS = ['opacity', 'transform', 'keyframes', 'transitionIn', 'crop', 'flip', 'grade', 'mask', 'key', 'blend', 'overlay'];
 
 const DEFAULT_TEXT_STYLE = { font: 'sans', size: 0.12, weight: 700, color: '#FFFFFF', align: 'center', lineHeight: 1.15 };
 const DEFAULT_CAPTION_STYLE = { font: 'sans', size: 0.05, weight: 600, color: '#FFFFFF', align: 'center', lineHeight: 1.2 };
@@ -323,6 +324,12 @@ const HANDLERS = {
     const track = findTrack(project, op.track);
     if (op.name !== undefined) track.name = String(op.name).slice(0, 80);
     if (op.muted !== undefined) track.muted = Boolean(op.muted);
+    for (const key of ['hidden', 'locked', 'solo']) {
+      if (op[key] !== undefined) {
+        if (op[key]) track[key] = true;
+        else delete track[key];
+      }
+    }
     if (op.volume !== undefined) track.volume = requireNumber(op.volume, 'volume', 0, 2);
   },
 
@@ -401,7 +408,8 @@ const HANDLERS = {
     if (op.patch.id !== undefined || op.patch.type !== undefined) throw new Error('id and type cannot be patched');
     merge(clip, clone(op.patch));
     const track = project.tracks.find((item) => item.clips.includes(clip));
-    if (Number.isInteger(clip.start) && Number.isInteger(clip.duration)) {
+    const timingChanged = op.patch.start !== undefined || op.patch.duration !== undefined;
+    if (timingChanged && Number.isInteger(clip.start) && Number.isInteger(clip.duration)) {
       requireFree(track, clip.start, clip.duration, clip.id);
     }
   },

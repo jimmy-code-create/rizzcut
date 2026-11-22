@@ -164,7 +164,7 @@ export function validateProject(input, catalog = null) {
       const path = `tracks[${ti}]`;
       if (!isObject(track)) return fail(path, 'must be an object');
       for (const key of Object.keys(track)) {
-        if (!['id', 'name', 'type', 'muted', 'volume', 'clips'].includes(key)) fail(`${path}.${key}`, 'unknown property');
+        if (!['id', 'name', 'type', 'muted', 'hidden', 'locked', 'solo', 'volume', 'clips'].includes(key)) fail(`${path}.${key}`, 'unknown property');
       }
       checkId(track.id, `${path}.id`, fail);
       if (trackIds.has(track.id)) fail(`${path}.id`, `duplicate track id "${track.id}"`);
@@ -173,7 +173,9 @@ export function validateProject(input, catalog = null) {
       if (track.name !== undefined && (typeof track.name !== 'string' || track.name.length > 80)) {
         fail(`${path}.name`, 'must be a string of at most 80 characters');
       }
-      if (track.muted !== undefined && typeof track.muted !== 'boolean') fail(`${path}.muted`, 'must be a boolean');
+      for (const key of ['muted', 'hidden', 'locked', 'solo']) {
+        if (track[key] !== undefined && typeof track[key] !== 'boolean') fail(`${path}.${key}`, 'must be a boolean');
+      }
       if (track.volume !== undefined && (!isNumber(track.volume) || track.volume < 0 || track.volume > 2)) {
         fail(`${path}.volume`, 'must be a number between 0 and 2');
       }
@@ -294,7 +296,7 @@ function checkTextClip(clip, path, ctx) {
   } else {
     const s = clip.style;
     for (const key of Object.keys(s)) {
-      if (!['font', 'size', 'weight', 'color', 'align', 'lineHeight'].includes(key)) fail(`${path}.style.${key}`, 'unknown property');
+      if (!['font', 'size', 'weight', 'color', 'align', 'lineHeight', 'stroke', 'shadow', 'plate'].includes(key)) fail(`${path}.style.${key}`, 'unknown property');
     }
     for (const key of ['font', 'size', 'weight', 'color', 'align']) {
       if (s[key] === undefined) fail(`${path}.style.${key}`, 'is required');
@@ -309,6 +311,7 @@ function checkTextClip(clip, path, ctx) {
     if (s.lineHeight !== undefined && (!isNumber(s.lineHeight) || s.lineHeight < 0.8 || s.lineHeight > 2.5)) {
       fail(`${path}.style.lineHeight`, 'must be a number between 0.8 and 2.5');
     }
+    checkStyleEffects(s, path, fail);
   }
   if (!isObject(clip.box)) {
     fail(`${path}.box`, 'is required and must be an object');
@@ -351,6 +354,48 @@ function checkTextClip(clip, path, ctx) {
   }
 }
 
+function checkStyleEffects(style, path, fail) {
+  if (style.stroke !== undefined) {
+    const s = style.stroke;
+    if (!isObject(s)) fail(`${path}.style.stroke`, 'must be an object');
+    else {
+      for (const key of Object.keys(s)) {
+        if (!['color', 'width'].includes(key)) fail(`${path}.style.stroke.${key}`, 'unknown property');
+      }
+      checkColor(s.color, `${path}.style.stroke.color`, fail);
+      if (s.width !== undefined && (!isNumber(s.width) || s.width < 0 || s.width > 0.2)) {
+        fail(`${path}.style.stroke.width`, 'must be between 0 and 0.2 (fraction of font size)');
+      }
+    }
+  }
+  if (style.shadow !== undefined) {
+    const s = style.shadow;
+    if (!isObject(s)) fail(`${path}.style.shadow`, 'must be an object');
+    else {
+      for (const key of Object.keys(s)) {
+        if (!['color', 'blur', 'x', 'y'].includes(key)) fail(`${path}.style.shadow.${key}`, 'unknown property');
+      }
+      checkColor(s.color, `${path}.style.shadow.color`, fail);
+      for (const [key, min, max] of [['blur', 0, 60], ['x', -60, 60], ['y', -60, 60]]) {
+        if (s[key] !== undefined && (!isNumber(s[key]) || s[key] < min || s[key] > max)) fail(`${path}.style.shadow.${key}`, `must be between ${min} and ${max}`);
+      }
+    }
+  }
+  if (style.plate !== undefined) {
+    const p = style.plate;
+    if (!isObject(p)) fail(`${path}.style.plate`, 'must be an object');
+    else {
+      for (const key of Object.keys(p)) {
+        if (!['color', 'opacity', 'padding', 'radius'].includes(key)) fail(`${path}.style.plate.${key}`, 'unknown property');
+      }
+      checkColor(p.color, `${path}.style.plate.color`, fail);
+      for (const [key, min, max] of [['opacity', 0, 1], ['padding', 0, 0.5], ['radius', 0, 120]]) {
+        if (p[key] !== undefined && (!isNumber(p[key]) || p[key] < min || p[key] > max)) fail(`${path}.style.plate.${key}`, `must be between ${min} and ${max}`);
+      }
+    }
+  }
+}
+
 function checkVisualClip(clip, path, mediaById, fail) {
   if (clip.media === undefined) {
     fail(`${path}.media`, 'is required');
@@ -389,7 +434,7 @@ function checkVisualClip(clip, path, mediaById, fail) {
 
 function checkAudioClip(clip, path, ctx) {
   const { fail, mediaById, catalog } = ctx;
-  const allowed = ['type', 'id', 'start', 'duration', 'opacity', 'transform', 'keyframes', 'transitionIn', 'media', 'sound', 'volume', 'fadeIn', 'fadeOut', 'trimStart', 'muted'];
+  const allowed = ['type', 'id', 'start', 'duration', 'opacity', 'transform', 'keyframes', 'transitionIn', 'media', 'sound', 'volume', 'fadeIn', 'fadeOut', 'trimStart', 'muted', 'denoise', 'eq'];
   for (const key of Object.keys(clip)) {
     if (!allowed.includes(key)) fail(`${path}.${key}`, `unknown property on an audio clip`);
   }
@@ -419,6 +464,34 @@ function checkAudioClip(clip, path, ctx) {
   for (const key of ['fadeIn', 'fadeOut']) {
     if (clip[key] !== undefined && (!Number.isInteger(clip[key]) || clip[key] < 0 || clip[key] > 10000)) {
       fail(`${path}.${key}`, 'must be an integer between 0 and 10000 ms');
+    }
+  }
+  checkDenoise(clip.denoise, `${path}.denoise`, fail);
+  checkEq(clip.eq, `${path}.eq`, fail);
+}
+
+function checkDenoise(value, path, fail) {
+  if (value === undefined) return;
+  if (!isObject(value)) return fail(path, 'must be an object');
+  for (const key of Object.keys(value)) {
+    if (!['amount', 'highpass', 'gate'].includes(key)) fail(`${path}.${key}`, 'unknown property');
+  }
+  for (const [key, min, max] of [['amount', 0, 1], ['highpass', 20, 400], ['gate', 0, 1]]) {
+    if (value[key] !== undefined && (!isNumber(value[key]) || value[key] < min || value[key] > max)) {
+      fail(`${path}.${key}`, `must be between ${min} and ${max}`);
+    }
+  }
+}
+
+function checkEq(value, path, fail) {
+  if (value === undefined) return;
+  if (!isObject(value)) return fail(path, 'must be an object');
+  for (const key of Object.keys(value)) {
+    if (!['low', 'mid', 'high'].includes(key)) fail(`${path}.${key}`, 'unknown property');
+  }
+  for (const key of ['low', 'mid', 'high']) {
+    if (value[key] !== undefined && (!isNumber(value[key]) || value[key] < -12 || value[key] > 12)) {
+      fail(`${path}.${key}`, 'must be between -12 and 12 dB');
     }
   }
 }
@@ -465,7 +538,7 @@ function checkKeyframes(keyframes, path, clipDuration, fail, warn) {
 /* tracks, library refs, params                                               */
 /* -------------------------------------------------------------------------- */
 
-const VISUAL_EFFECT_KEYS = ['crop', 'flip', 'grade', 'mask', 'key', 'blend', 'curves', 'wheels', 'hsl', 'effects'];
+const VISUAL_EFFECT_KEYS = ['crop', 'flip', 'grade', 'mask', 'key', 'blend', 'curves', 'wheels', 'hsl', 'effects', 'overlay'];
 
 function checkVisualEffects(clip, path, fail) {
   if (clip.crop !== undefined) {
@@ -497,6 +570,30 @@ function checkVisualEffects(clip, path, fail) {
 
   if (clip.blend !== undefined && !BLEND_VALUES.includes(clip.blend)) {
     fail(`${path}.blend`, `must be one of ${BLEND_VALUES.join(', ')}`);
+  }
+
+  if (clip.overlay !== undefined) {
+    const o = clip.overlay;
+    if (!isObject(o)) fail(`${path}.overlay`, 'must be an object');
+    else {
+      for (const key of Object.keys(o)) {
+        if (!['x', 'y', 'width', 'height', 'radius', 'borderColor', 'borderWidth', 'shadow', 'shadowBlur', 'opacity'].includes(key)) {
+          fail(`${path}.overlay.${key}`, 'unknown property');
+        }
+      }
+      for (const key of ['x', 'y']) {
+        if (o[key] !== undefined && (!isNumber(o[key]) || o[key] < 0 || o[key] > 1)) fail(`${path}.overlay.${key}`, 'must be between 0 and 1');
+      }
+      for (const key of ['width', 'height']) {
+        if (o[key] !== undefined && (!isNumber(o[key]) || o[key] < 0.02 || o[key] > 1)) fail(`${path}.overlay.${key}`, 'must be between 0.02 and 1');
+      }
+      if (isNumber(o.x) && isNumber(o.width) && o.x + o.width > 1.001) fail(`${path}.overlay`, 'x + width must not exceed 1');
+      if (isNumber(o.y) && isNumber(o.height) && o.y + o.height > 1.001) fail(`${path}.overlay`, 'y + height must not exceed 1');
+      for (const [key, min, max] of [['radius', 0, 200], ['borderWidth', 0, 64], ['shadow', 0, 1], ['shadowBlur', 0, 120], ['opacity', 0, 1]]) {
+        if (o[key] !== undefined && (!isNumber(o[key]) || o[key] < min || o[key] > max)) fail(`${path}.overlay.${key}`, `must be between ${min} and ${max}`);
+      }
+      if (o.borderColor !== undefined) checkColor(o.borderColor, `${path}.overlay.borderColor`, fail);
+    }
   }
 
   if (clip.grade !== undefined) {

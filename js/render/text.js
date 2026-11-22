@@ -271,6 +271,28 @@ function paintBlock(ctx, clip, model, layout, props, fx, local) {
   const reveal = fx.reveal === Infinity ? totalChars : Math.min(totalChars, fx.reveal);
   const budget = Math.max(0, reveal - fx.hide);
 
+  if (style.plate) {
+    const pad = (style.plate.padding ?? 0.06) * layout.sizePx + layout.sizePx * 0.12;
+    ctx.save();
+    ctx.globalAlpha *= style.plate.opacity ?? 0.65;
+    ctx.fillStyle = style.plate.color ?? '#000000';
+    const width = columnWidth + pad * 2;
+    const height = layout.blockHeight + pad * 2;
+    const radius = Math.min(style.plate.radius ?? 0, width / 2, height / 2);
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(-width / 2, top - pad, width, height, radius);
+    else ctx.rect(-width / 2, top - pad, width, height);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (style.shadow) {
+    ctx.shadowColor = style.shadow.color ?? 'rgba(0, 0, 0, 0.6)';
+    ctx.shadowBlur = style.shadow.blur ?? 0;
+    ctx.shadowOffsetX = style.shadow.x ?? 0;
+    ctx.shadowOffsetY = style.shadow.y ?? 0;
+  }
+
   if (fx.wipe) clipWipe(ctx, layout, columnWidth, top, fx.wipe);
 
   if (fx.words) {
@@ -300,6 +322,19 @@ function clipWipe(ctx, layout, columnWidth, top, wipe) {
     ctx.rect(-half, top - pad, half * 2, fullHeight);
   }
   ctx.clip();
+}
+
+function fillStyled(ctx, text, x, y, style, color) {
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  const stroke = style.stroke;
+  if ((stroke?.width ?? 0) > 0) {
+    const size = Number.parseFloat(String(ctx.font).match(/([\d.]+)px/)?.[1] ?? 0) || 0;
+    ctx.strokeStyle = stroke.color ?? '#000000';
+    ctx.lineWidth = Math.max(0.5, size * stroke.width);
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+  }
 }
 
 function lineStartX(ctx, style, line, alignX) {
@@ -347,8 +382,7 @@ function drawWords(ctx, layout, style, alignX, top, fx) {
       const dy = cfg.direction === 'in' ? (1 - eased) * distance : -eased * distance * 0.7;
 
       ctx.globalAlpha = baseAlpha * alpha;
-      ctx.fillStyle = style.color;
-      ctx.fillText(token, x, y + dy);
+      fillStyled(ctx, token, x, y + dy, style, style.color);
       x += width;
       seen += 1;
     }
@@ -383,8 +417,7 @@ function drawTracked(ctx, layout, style, alignX, top, fx) {
         const local = clamp((cfg.elapsed - index * cfg.stagger) / Math.max(80, cfg.duration * 0.5), 0, 1);
         const alpha = cfg.direction === 'in' ? Math.min(1, local * 1.6) : 1;
         ctx.globalAlpha = baseAlpha * alpha;
-        ctx.fillStyle = style.color;
-        ctx.fillText(char, x, y);
+        fillStyled(ctx, char, x, y, style, style.color);
       }
       x += widths[ci] + lineTracking;
       index += 1;
@@ -412,8 +445,7 @@ function drawLines(ctx, layout, style, alignX, top, budget, fx, local) {
       if (lineFx.dy) ctx.translate(0, lineFx.dy);
     }
     const y = top + layout.lineHeight * (i + 0.5);
-    ctx.fillStyle = style.color;
-    ctx.fillText(shown, alignX, y);
+    fillStyled(ctx, shown, alignX, y, style, style.color);
 
     if (fx.cursor && remaining <= 0) {
       const width = ctx.measureText(shown).width;
@@ -441,14 +473,13 @@ function drawCursor(ctx, style, sizePx, x, y, local) {
 
 function drawAllLines(ctx, layout, style, alignX, top, budget, color) {
   let remaining = budget;
-  ctx.fillStyle = color;
   for (let i = 0; i < layout.lines.length; i += 1) {
     const line = layout.lines[i];
     if (remaining <= 0) break;
     const shown = remaining >= line.length ? line : line.slice(0, remaining);
     remaining -= line.length;
     if (!shown) continue;
-    ctx.fillText(shown, alignX, top + layout.lineHeight * (i + 0.5));
+    fillStyled(ctx, shown, alignX, top + layout.lineHeight * (i + 0.5), style, color);
   }
 }
 

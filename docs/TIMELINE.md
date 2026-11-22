@@ -66,6 +66,9 @@ A track is a lane with one clip type. **Array order is paint order: index 0 is t
 | `type` | `video` \| `text` \| `audio` | Locks which clip types the lane accepts. |
 | `name` | string | Optional label. |
 | `muted` | boolean | Audio tracks only. |
+| `hidden` | boolean | Visual tracks only. Hidden tracks do not draw or export. |
+| `locked` | boolean | Protects the track's clips from edits, splits, trims and canvas drags. Track flags and mute still work. |
+| `solo` | boolean | When any visual track is soloed, only soloed visual tracks draw. Audio solo works the same way on audio tracks. |
 | `volume` | 0–2 | Audio tracks only. Multiplies every clip on the lane. |
 | `clips` | array ≤100 | Clips in this lane. |
 
@@ -103,6 +106,7 @@ Every `video`, `image` and `text` clip accepts the same optional look properties
 
 ```json
 "crop":  { "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8 },
+"overlay": { "x": 0.62, "y": 0.61, "width": 0.34, "height": 0.34, "radius": 16, "borderColor": "#FFFFFF", "borderWidth": 4, "shadow": 0.45, "shadowBlur": 30, "opacity": 1 },
 "flip":  "horizontal",
 "blend": "screen",
 "grade": { "contrast": 0.14, "saturation": 0.2, "temperature": 0.2, "vignette": 0.2, "grain": 0.1 },
@@ -120,6 +124,7 @@ Every `video`, `image` and `text` clip accepts the same optional look properties
 | Field | Values | Meaning |
 | --- | --- | --- |
 | `crop` | `x`,`y`,`w`,`h` in source fractions; `x+w` and `y+h` ≤ 1 | Sub-rectangle of the source. |
+| `overlay` | `x`,`y` 0–1; `width`,`height` 0.02–1; `radius` 0–200 px; `borderColor`; `borderWidth` 0–64 px; `shadow` and `opacity` 0–1; `shadowBlur` 0–120 px | Draws the looked layer as a rounded picture-in-picture rectangle with border and shadow. Omit it for full frame. |
 | `flip` | `none` \| `horizontal` \| `vertical` \| `both` | Mirror around the clip centre. |
 | `blend` | `normal` \| `multiply` \| `screen` \| `overlay` \| `darken` \| `lighten` \| `color-dodge` \| `color-burn` \| `hard-light` \| `soft-light` \| `difference` \| `exclusion` | Composites against the tracks underneath, not just its own track. |
 | `grade` | 17 numeric controls, see below | Exposure, contrast, colour balance and lens/film character. |
@@ -166,10 +171,18 @@ All grade fields are optional; missing fields are neutral. The numbers are writt
 
 | Group | Ids |
 | --- | --- |
-| Blur & sharpen | `blur`, `sharpen`, `clarity` |
+| Blur & sharpen | `blur`, `sharpen`, `clarity`, `directionalBlur`, `radialBlur` |
+| Colour | `autoLevels`, `brightnessContrast`, `exposure`, `blackWhite`, `tint` |
+| Generate | `gradientRamp`, `fill`, `grid`, `lensFlare` |
 | Light | `glow`, `lightLeak`, `vignette`, `grain` |
-| Stylize | `posterize`, `threshold`, `invert`, `duotone`, `edges`, `emboss` |
-| Distort | `halftone`, `pixelate`, `chromatic`, `kaleidoscope`, `mirror`, `twirl`, `bulge`, `wave`, `glitch`, `vhs`, `scanlines` |
+| Keying | `lumaKey` |
+| Stylize | `posterize`, `threshold`, `invert`, `duotone`, `edges`, `emboss`, `cartoon` |
+| Distort | `halftone`, `pixelate`, `chromatic`, `kaleidoscope`, `mirror`, `twirl`, `bulge`, `wave`, `motionTile`, `polar`, `magnify` |
+| Transition | `linearWipe`, `blockDissolve` |
+| Time | `echo` |
+| Perspective | `dropShadow` |
+| Simulation | `particleField` |
+| Retro | `glitch`, `vhs`, `scanlines` |
 
 Each effect's parameters and defaults are declared once in `js/render/effect-catalog.js`; the validator, the inspector and `window.motionAI` all read that table. Unknown ids, unknown params and out-of-range values are rejected.
 ### text
@@ -179,7 +192,7 @@ Each effect's parameters and defaults are declared once in `js/render/effect-cat
 | Field | Meaning |
 | --- | --- |
 | `text` | The string. Line breaks are `\n`. |
-| `style` | `font` (`sans` \| `serif` \| `mono` \| `condensed` — built-in stacks, no downloads), `size` (fraction of canvas height, e.g. `0.08` ≈ 86 px at 1080), `weight` (`300`–`900`), `color` (`#RRGGBB`), `align`, `lineHeight` (default 1.15). |
+| `style` | `font` (`sans` \| `serif` \| `mono` \| `condensed` — built-in stacks, no downloads), `size` (fraction of canvas height, e.g. `0.08` ≈ 86 px at 1080), `weight` (`300`–`900`), `color` (`#RRGGBB`), `align`, `lineHeight` (default 1.15), plus optional `stroke` `{color, width}` (width is a fraction of font size, 0–0.2), `shadow` `{color, blur, x, y}` and `plate` `{color, opacity, padding, radius}`. |
 | `box` | `x`, `y` (normalized anchor), `width` (wrap width as a fraction of canvas width), `valign` (`top` \| `middle` \| `bottom`). |
 
 The text column is `width × canvasWidth` wide and **centred on `box.x`**. `align` places each line inside that column (`left` starts at its left edge, `right` ends at its right edge, `center` is centred). `valign` says whether the block's top, middle or bottom sits on `box.y`. Keeping the column centred on `x` means a `center` aligned title only needs `x: 0.5`, which is the common case and the one an AI will write most.
@@ -193,7 +206,14 @@ The text column is `width × canvasWidth` wide and **centred on `box.x`**. `alig
 - `media`: id of a `kind: "audio"` media item, or
 - `sound`: `{ "asset": "sfx/…", "params": { … } }` — synthesized live with the Web Audio API, no file involved.
 
-Plus `volume` (0–2), `fadeIn` and `fadeOut` (ms), `trimStart` (ms into an imported file) and `muted`. A clip's `duration` is its playback window: a shorter sound is padded with silence, a longer one is cut. The editor's *Detach audio* action copies a video clip's source into a `kind: "audio"` media item and places a matching audio clip, so the sound can be trimmed and faded on its own.
+Plus `volume` (0–2), `fadeIn` and `fadeOut` (ms), `trimStart` (ms into an imported file), `muted`, and optional `denoise` / `eq`.
+
+```json
+"denoise": { "amount": 0.6, "highpass": 120, "gate": 0.5 },
+"eq": { "low": -3, "mid": 2, "high": 1.5 }
+```
+
+`denoise.amount` (0–1) blends in a high-pass at `highpass` Hz (20–400) and a downward-expander gate at `gate` strength (0–1), computed from the buffer's RMS in 25 ms windows. `eq` is three bands in dB, −12…12: low shelf at 220 Hz, mid bell at 1.1 kHz and high shelf at 4.2 kHz. Both run in preview and export. A clip's `duration` is its playback window: a shorter sound is padded with silence, a longer one is cut. The editor's *Detach audio* action copies a video clip's source into a `kind: "audio"` media item and places a matching audio clip, so the sound can be trimmed and faded on its own.
 
 ## Keyframes
 

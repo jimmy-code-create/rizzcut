@@ -377,6 +377,176 @@ function chime(ac, out, params, when, seconds) {
   }
 }
 
+function impact(ac, out, params, when, seconds) {
+  const tone = params.tone ?? 92;
+  const decay = params.decay ?? 0.5;
+  const length = Math.min(seconds, 2.8);
+  const body = ac.createOscillator();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(tone, when);
+  body.frequency.exponentialRampToValueAtTime(Math.max(24, tone * 0.3), when + 0.22);
+  const gain = ac.createGain();
+  envelope(gain, when, [[0, 0.0001], [0.004, 1], [Math.max(0.08, length * clamp01(decay)), 0.0001]]);
+  body.connect(gain);
+  gain.connect(out);
+  body.start(when);
+  body.stop(when + length + 0.02);
+
+  const crack = noiseSource(ac, when, Math.min(0.24, length));
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(2400, when);
+  lp.frequency.exponentialRampToValueAtTime(240, when + 0.2);
+  const crackGain = ac.createGain();
+  envelope(crackGain, when, [[0, 0.0001], [0.002, 0.55], [Math.min(0.2, length), 0.0001]]);
+  crack.connect(lp);
+  lp.connect(crackGain);
+  crackGain.connect(out);
+}
+
+function noiseSweep(ac, out, params, when, seconds) {
+  const from = params.from ?? 300;
+  const to = params.to ?? 5000;
+  const q = params.q ?? 1.1;
+  const length = Math.min(seconds, 5);
+  const source = noiseSource(ac, when, length);
+  const band = ac.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = q;
+  band.frequency.setValueAtTime(from, when);
+  band.frequency.exponentialRampToValueAtTime(Math.max(40, to), when + length * 0.8);
+  const gain = ac.createGain();
+  envelope(gain, when, [[0, 0.0001], [length * 0.55, 0.7], [length, 0.0001]]);
+  source.connect(band);
+  band.connect(gain);
+  gain.connect(out);
+}
+
+function vinyl(ac, out, params, when, seconds) {
+  const crackle = params.crackle ?? 0.5;
+  const length = Math.min(seconds, 5);
+  const bed = noiseSource(ac, when, length);
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 1800;
+  const bedGain = ac.createGain();
+  bedGain.gain.value = 0.035 * crackle;
+  bed.connect(hp);
+  hp.connect(bedGain);
+  bedGain.connect(out);
+  for (let i = 0; i < 14; i += 1) {
+    const at = when + (i * length) / 14 + (i % 3) * 0.013;
+    const tick = noiseSource(ac, at, 0.012);
+    const tickGain = ac.createGain();
+    envelope(tickGain, at, [[0, 0.0001], [0.001, 0.1 + (i % 4) * 0.03 * crackle], [0.01, 0.0001]]);
+    tick.connect(tickGain);
+    tickGain.connect(out);
+  }
+}
+
+function staticNoise(ac, out, params, when, seconds) {
+  const rate = params.rate ?? 7;
+  const length = Math.min(seconds, 5);
+  const source = noiseSource(ac, when, length);
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 900;
+  const gain = ac.createGain();
+  const slices = Math.max(2, Math.round(length * rate));
+  gain.gain.setValueAtTime(0.16, when);
+  for (let i = 1; i <= slices; i += 1) {
+    gain.gain.linearRampToValueAtTime(i % 2 ? 0.04 : 0.2, when + (i / slices) * length);
+  }
+  gain.gain.linearRampToValueAtTime(0.0001, when + length);
+  source.connect(hp);
+  hp.connect(gain);
+  gain.connect(out);
+}
+
+function beep(ac, out, params, when, seconds) {
+  const pitch = params.pitch ?? 880;
+  const repeats = Math.max(1, Math.min(4, params.repeats ?? 2));
+  const spacing = Math.min(0.3, (params.spacing ?? 140) / 1000);
+  const length = Math.min(seconds, 1.5);
+  for (let i = 0; i < repeats; i += 1) {
+    const at = when + i * spacing;
+    const osc = ac.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = pitch;
+    const gain = ac.createGain();
+    envelope(gain, at, [[0, 0.0001], [0.004, 0.13], [Math.min(0.075, length), 0.0001]]);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(at);
+    osc.stop(at + Math.min(0.075, length) + 0.02);
+  }
+}
+
+function laser(ac, out, params, when, seconds) {
+  const from = params.from ?? 1800;
+  const to = params.to ?? 140;
+  const length = Math.min(seconds, 1.2);
+  const osc = ac.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(from, when);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(30, to), when + length * 0.72);
+  const gain = ac.createGain();
+  envelope(gain, when, [[0, 0.0001], [0.003, 0.24], [length, 0.0001]]);
+  osc.connect(gain);
+  gain.connect(out);
+  osc.start(when);
+  osc.stop(when + length + 0.02);
+}
+
+function boom(ac, out, params, when, seconds) {
+  const depth = params.depth ?? 46;
+  const length = Math.min(seconds, 4);
+  const osc = ac.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(depth * 2.2, when);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, depth), when + length * 0.5);
+  const gain = ac.createGain();
+  envelope(gain, when, [[0, 0.0001], [0.015, 1], [length, 0.0001]]);
+  osc.connect(gain);
+  gain.connect(out);
+  osc.start(when);
+  osc.stop(when + length + 0.02);
+  const rumble = noiseSource(ac, when, length);
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 180;
+  const rumbleGain = ac.createGain();
+  rumbleGain.gain.value = 0.18;
+  rumble.connect(lp);
+  lp.connect(rumbleGain);
+  rumbleGain.connect(out);
+}
+
+function snap(ac, out, params, when, seconds) {
+  const pitch = params.pitch ?? 1;
+  const length = Math.min(seconds, 0.8);
+  const crack = noiseSource(ac, when, 0.045);
+  const band = ac.createBiquadFilter();
+  band.type = 'bandpass';
+  band.frequency.value = 2600 * pitch;
+  band.Q.value = 0.8;
+  const gain = ac.createGain();
+  envelope(gain, when, [[0, 0.0001], [0.001, 0.8], [0.032, 0.0001]]);
+  crack.connect(band);
+  band.connect(gain);
+  gain.connect(out);
+  const thump = ac.createOscillator();
+  thump.type = 'sine';
+  thump.frequency.setValueAtTime(190 * pitch, when);
+  thump.frequency.exponentialRampToValueAtTime(70 * pitch, when + 0.09);
+  const thumpGain = ac.createGain();
+  envelope(thumpGain, when, [[0, 0.0001], [0.003, 0.35], [Math.min(0.16, length), 0.0001]]);
+  thump.connect(thumpGain);
+  thumpGain.connect(out);
+  thump.start(when);
+  thump.stop(when + Math.min(0.18, length) + 0.02);
+}
+
 function clamp01(value) {
   return Math.max(0.05, Math.min(1, value));
 }
@@ -385,7 +555,10 @@ function clamp01(value) {
 /* public API                                                                 */
 /* -------------------------------------------------------------------------- */
 
-const PRESETS = { whoosh, pop, hit, riser, click, 'sub-drop': subDrop, shutter, chime };
+const PRESETS = {
+  whoosh, pop, hit, riser, click, 'sub-drop': subDrop, shutter, chime,
+  impact, 'noise-sweep': noiseSweep, vinyl, static: staticNoise, beep, laser, boom, snap,
+};
 
 /** Natural length in seconds for an asset + its effective parameters. */
 export function soundLength(assetId, params = {}) {
@@ -399,6 +572,14 @@ export function soundLength(assetId, params = {}) {
     'sub-drop': 1200,
     shutter: 450,
     chime: 1800,
+    impact: 1100,
+    'noise-sweep': 1600,
+    vinyl: 2600,
+    static: 1200,
+    beep: 500,
+    laser: 650,
+    boom: 2200,
+    snap: 350,
   }[preset] ?? 900;
   const ms = typeof params.length === 'number' ? params.length : fallback;
   return Math.max(0.05, Math.min(10, ms / 1000));

@@ -1,0 +1,17 @@
+{
+  "id": "sfx/noise-sweep",
+  "name": "Noise Sweep",
+  "category": "sfx",
+  "version": 1,
+  "summary": "Band-passed noise glides from one frequency to another with a soft swell. A clean transition bed.",
+  "tags": ["sweep", "noise", "transition"],
+  "mood": ["smooth", "modern"],
+  "duration": { "default": 1600, "min": 200, "max": 5000, "unit": "ms" },
+  "params": [
+    { "key": "from", "label": "From", "type": "number", "default": 300, "min": 40, "max": 4000, "step": 10, "description": "Start frequency in Hz." },
+    { "key": "to", "label": "To", "type": "number", "default": 5000, "min": 80, "max": 12000, "step": 10, "description": "End frequency in Hz." },
+    { "key": "q", "label": "Focus", "type": "number", "default": 1.1, "min": 0.2, "max": 8, "step": 0.05, "description": "Filter resonance; higher sounds narrower." },
+    { "key": "length", "label": "Length", "type": "number", "default": 1600, "min": 200, "max": 5000, "step": 10, "description": "Synthesis length in ms." }
+  ],
+  "implementation": { "module": "js/audio/sfx.js", "preset": "noiseSweep", "stretchToClip": true }
+}

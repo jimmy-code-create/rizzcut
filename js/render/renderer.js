@@ -254,19 +254,69 @@ export function createRenderer(canvas, model, options = {}) {
     return result;
   }
 
+  function roundedPath(target, x, y, w, h, radius) {
+    const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+    target.beginPath();
+    if (typeof target.roundRect === 'function') target.roundRect(x, y, w, h, r);
+    else {
+      target.moveTo(x + r, y);
+      target.arcTo(x + w, y, x + w, y + h, r);
+      target.arcTo(x + w, y + h, x, y + h, r);
+      target.arcTo(x, y + h, x, y, r);
+      target.arcTo(x, y, x + w, y, r);
+      target.closePath();
+    }
+  }
+
   function compositeInto(target, clip, t, playing) {
     const props = sampleClipProps(clip, t - clip.start);
     if (props.opacity <= 0.002) return;
 
     const source = drawContent(clip, t, playing);
     const looked = applyLook(source, clip, t, playing);
+    const overlay = clip.overlay;
 
     target.save();
     // Text handles its own opacity inside drawTextClip, including the
     // animations that fade letters individually.
-    if (clip.type !== 'text') target.globalAlpha = props.opacity;
+    if (clip.type !== 'text') target.globalAlpha = props.opacity * (overlay?.opacity ?? 1);
+    else if (overlay) target.globalAlpha = Math.max(0, Math.min(1, overlay.opacity ?? 1));
     if (clip.blend && clip.blend !== 'normal') target.globalCompositeOperation = clip.blend;
-    target.drawImage(looked, 0, 0);
+
+    if (overlay) {
+      const dx = (overlay.x ?? 0.04) * width;
+      const dy = (overlay.y ?? 0.04) * height;
+      const dw = (overlay.width ?? 0.38) * width;
+      const dh = (overlay.height ?? 0.38) * height;
+      const radius = overlay.radius ?? 0;
+      if ((overlay.shadow ?? 0) > 0.001) {
+        // Shadow lives outside the clip path, so paint it before clipping.
+        target.save();
+        target.globalAlpha = 1;
+        target.shadowColor = `rgba(0, 0, 0, ${Math.min(1, overlay.shadow)})`;
+        target.shadowBlur = overlay.shadowBlur ?? 28;
+        target.shadowOffsetY = Math.max(2, (overlay.shadowBlur ?? 28) * 0.25);
+        target.fillStyle = 'rgba(0, 0, 0, 0.92)';
+        roundedPath(target, dx, dy, dw, dh, radius);
+        target.fill();
+        target.restore();
+      }
+      target.save();
+      roundedPath(target, dx, dy, dw, dh, radius);
+      target.clip();
+      target.drawImage(looked, dx, dy, dw, dh);
+      target.restore();
+      if ((overlay.borderWidth ?? 0) > 0) {
+        target.save();
+        target.strokeStyle = overlay.borderColor ?? '#FFFFFF';
+        target.lineWidth = overlay.borderWidth;
+        roundedPath(target, dx, dy, dw, dh, radius);
+        target.stroke();
+        target.restore();
+      }
+    } else {
+      target.drawImage(looked, 0, 0);
+    }
     target.restore();
   }
 
@@ -278,7 +328,10 @@ export function createRenderer(canvas, model, options = {}) {
     ctx.fillStyle = model.background;
     ctx.fillRect(0, 0, width, height);
 
+    const soloed = model.visualTracks.some((track) => track.solo);
     for (const track of model.visualTracks) {
+      if (track.hidden) continue;
+      if (soloed && !track.solo) continue;
       const transition = transitionAt(track, time);
       if (transition) {
         const fromCtx = transitionFrom.getContext('2d');

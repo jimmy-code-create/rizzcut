@@ -185,6 +185,18 @@
         "muted": {
           "type": "boolean"
         },
+        "hidden": {
+          "type": "boolean",
+          "description": "Hide this track in the monitor and export."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Protect its clips from edits and timeline drags."
+        },
+        "solo": {
+          "type": "boolean",
+          "description": "When any visual track is soloed, only soloed visual tracks draw."
+        },
         "volume": {
           "type": "number",
           "minimum": 0,
@@ -441,6 +453,23 @@
             "both"
           ]
         },
+        "overlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Picture-in-picture placement, border and shadow in fractions of the canvas.",
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 },
+            "width": { "type": "number", "minimum": 0.02, "maximum": 1 },
+            "height": { "type": "number", "minimum": 0.02, "maximum": 1 },
+            "radius": { "type": "number", "minimum": 0, "maximum": 200 },
+            "borderColor": { "$ref": "#/$defs/color" },
+            "borderWidth": { "type": "number", "minimum": 0, "maximum": 64 },
+            "shadow": { "type": "number", "minimum": 0, "maximum": 1 },
+            "shadowBlur": { "type": "number", "minimum": 0, "maximum": 120 },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
         "blend": {
           "enum": [
             "normal",
@@ -683,7 +712,28 @@
                   "wave",
                   "glitch",
                   "vhs",
-                  "scanlines"
+                  "scanlines",
+                  "directionalBlur",
+                  "radialBlur",
+                  "autoLevels",
+                  "brightnessContrast",
+                  "exposure",
+                  "blackWhite",
+                  "tint",
+                  "gradientRamp",
+                  "fill",
+                  "grid",
+                  "lensFlare",
+                  "motionTile",
+                  "cartoon",
+                  "lumaKey",
+                  "linearWipe",
+                  "blockDissolve",
+                  "dropShadow",
+                  "particleField",
+                  "polar",
+                  "magnify",
+                  "echo"
                 ]
               },
               "mix": {
@@ -1110,6 +1160,36 @@
           "minimum": 0.8,
           "maximum": 2.5,
           "description": "Multiplier of font size. Defaults to 1.15."
+        },
+        "stroke": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Outline drawn behind the fill. width is a fraction of font size.",
+          "properties": {
+            "color": { "$ref": "#/$defs/color" },
+            "width": { "type": "number", "minimum": 0, "maximum": 0.2 }
+          }
+        },
+        "shadow": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "color": { "$ref": "#/$defs/color" },
+            "blur": { "type": "number", "minimum": 0, "maximum": 60 },
+            "x": { "type": "number", "minimum": -60, "maximum": 60 },
+            "y": { "type": "number", "minimum": -60, "maximum": 60 }
+          }
+        },
+        "plate": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Rounded background panel behind the text block.",
+          "properties": {
+            "color": { "$ref": "#/$defs/color" },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "padding": { "type": "number", "minimum": 0, "maximum": 0.5 },
+            "radius": { "type": "number", "minimum": 0, "maximum": 120 }
+          }
         }
       }
     },
@@ -1334,7 +1414,15 @@
                 "sfx/click",
                 "sfx/sub-drop",
                 "sfx/shutter",
-                "sfx/chime"
+                "sfx/chime",
+                "sfx/impact",
+                "sfx/noise-sweep",
+                "sfx/vinyl",
+                "sfx/static",
+                "sfx/beep",
+                "sfx/laser",
+                "sfx/boom",
+                "sfx/snap"
               ]
             },
             "params": {
@@ -1365,6 +1453,26 @@
         },
         "muted": {
           "type": "boolean"
+        },
+        "denoise": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "High-pass rumble removal plus a downward expander gate.",
+          "properties": {
+            "amount": { "type": "number", "minimum": 0, "maximum": 1 },
+            "highpass": { "type": "number", "minimum": 20, "maximum": 400 },
+            "gate": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "eq": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Three-band tone control in dB.",
+          "properties": {
+            "low": { "type": "number", "minimum": -12, "maximum": 12 },
+            "mid": { "type": "number", "minimum": -12, "maximum": 12 },
+            "high": { "type": "number", "minimum": -12, "maximum": 12 }
+          }
         }
       }
     }

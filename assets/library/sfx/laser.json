@@ -1,0 +1,16 @@
+{
+  "id": "sfx/laser",
+  "name": "Laser",
+  "category": "sfx",
+  "version": 1,
+  "summary": "A sawtooth pitch dives fast from high to low. A sci-fi zap for wipes and punch-ins.",
+  "tags": ["zap", "sci-fi", "motion"],
+  "mood": ["energetic", "playful"],
+  "duration": { "default": 650, "min": 100, "max": 1500, "unit": "ms" },
+  "params": [
+    { "key": "from", "label": "From", "type": "number", "default": 1800, "min": 300, "max": 4000, "step": 10, "description": "Start frequency in Hz." },
+    { "key": "to", "label": "To", "type": "number", "default": 140, "min": 30, "max": 1200, "step": 10, "description": "End frequency in Hz." },
+    { "key": "length", "label": "Length", "type": "number", "default": 650, "min": 100, "max": 1500, "step": 10, "description": "Synthesis length in ms." }
+  ],
+  "implementation": { "module": "js/audio/sfx.js", "preset": "laser", "stretchToClip": true }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "sfx/beep",
+  "name": "Beep",
+  "category": "sfx",
+  "version": 1,
+  "summary": "One to four short square-wave beeps at a set pitch. A clean UI confirmation or countdown.",
+  "tags": ["ui", "tonal", "count"],
+  "mood": ["clean", "precise"],
+  "duration": { "default": 500, "min": 100, "max": 2000, "unit": "ms" },
+  "params": [
+    { "key": "pitch", "label": "Pitch", "type": "number", "default": 880, "min": 220, "max": 1800, "step": 10, "description": "Beep frequency in Hz." },
+    { "key": "repeats", "label": "Repeats", "type": "number", "default": 2, "min": 1, "max": 4, "step": 1, "description": "How many beeps." },
+    { "key": "spacing", "label": "Spacing", "type": "number", "default": 140, "min": 60, "max": 500, "step": 10, "description": "Time between beeps in ms." },
+    { "key": "length", "label": "Length", "type": "number", "default": 500, "min": 100, "max": 2000, "step": 10, "description": "Synthesis length in ms." }
+  ],
+  "implementation": { "module": "js/audio/sfx.js", "preset": "beep", "stretchToClip": true }
+}

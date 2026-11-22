@@ -11,7 +11,7 @@ Rules that do not change:
 
 ## What has shipped
 
-- 24 library assets: 8 text animations, 8 transitions, 8 synthesized sounds, each with metadata and editable parameters.
+- 32 library assets: 8 text animations, 8 transitions, 16 synthesized sounds, each with metadata and editable parameters.
 - Five type treatments in the text inspector.
 - A deep-blue workstation theme, a denser timeline, effect badges and keyframe diamonds on clips.
 - Eight generated SVG backdrops plus a generated green-screen subject.
@@ -22,7 +22,7 @@ Rules that do not change:
 - 15 motion presets that write ordinary keyframes.
 - Keyframe authoring in the inspector; captions from SRT/VTT.
 - Four canvas formats (16:9, 9:16, 1:1, 4:5) and export presets.
-- Four capability reels: the 24-asset pack, the 12-second effects lab, the 16-second AI showcase and the 12-second colour suite.
+- Four capability reels: the 32-asset pack, the 12-second effects lab, the 16-second AI showcase and the 12-second colour suite.
 
 ## Next 10 moves
 

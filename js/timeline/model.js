@@ -65,6 +65,9 @@ export function compileProject(project, library = null) {
     name: track.name ?? track.id,
     type: track.type,
     muted: Boolean(track.muted),
+    hidden: Boolean(track.hidden),
+    locked: Boolean(track.locked),
+    solo: Boolean(track.solo),
     volume: track.volume ?? 1,
     index,
     clips: track.clips

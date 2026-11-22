@@ -72,6 +72,7 @@ void main() {
   vec3 c = src.rgb;
   float a = src.a;
   vec3 outColor = c;
+  float alphaMul = 1.0;
   float aspect = uRes.x / max(uRes.y, 1.0);
 
   if (uType == 0) {
@@ -203,10 +204,119 @@ void main() {
   } else if (uType == 23) {
     float line = 0.5 + 0.5 * sin(uv.y * uRes.y / max(uP.y, 1.0) * PI);
     outColor = mix(c, c * (0.55 + 0.45 * line), uP.x);
+  } else if (uType == 24) {
+    vec2 dir = vec2(cos(radians(uP.y)), sin(radians(uP.y))) * uTexel * uP.x;
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 7; i++) {
+      sum += samp(uv + dir * (float(i) / 6.0 - 0.5));
+    }
+    outColor = sum / 7.0;
+  } else if (uType == 25) {
+    vec2 centre = vec2(uP.y, uP.z);
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 6; i++) {
+      sum += samp(mix(uv, centre, (float(i) / 5.0) * uP.x * 0.28));
+    }
+    outColor = sum / 6.0;
+  } else if (uType == 26) {
+    vec3 stretched = clamp((c - 0.06) / 0.88, 0.0, 1.0);
+    outColor = mix(c, stretched, uP.x);
+  } else if (uType == 27) {
+    vec3 v = c + uP.x;
+    v = (v - 0.5) * (1.0 + uP.y) + 0.5;
+    v = mix(vec3(luma(v)), v, 1.0 + uP.z);
+    outColor = v;
+  } else if (uType == 28) {
+    outColor = c * pow(2.0, uP.x);
+  } else if (uType == 29) {
+    outColor = mix(c, vec3(luma(c)), uP.x);
+  } else if (uType == 30) {
+    vec3 tinted = uQ.rgb * (0.35 + luma(c) * 1.35);
+    outColor = mix(c, tinted, uP.x);
+  } else if (uType == 31) {
+    vec2 dir = vec2(cos(radians(uP.w)), sin(radians(uP.w)));
+    float g = clamp(dot(uv - 0.5, dir) + 0.5, 0.0, 1.0);
+    outColor = mix(uP.rgb, uQ.rgb, g);
+  } else if (uType == 32) {
+    outColor = mix(c, uQ.rgb, uP.x);
+  } else if (uType == 33) {
+    vec2 cell = abs(fract(uv * uRes / max(uP.x, 1.0)) - 0.5);
+    float line = smoothstep(0.5 - uP.y / max(uP.x, 1.0), 0.5, max(cell.x, cell.y));
+    outColor = mix(c, uQ.rgb, line * 0.85);
+  } else if (uType == 34) {
+    vec2 p = uv - 0.5;
+    p.x *= aspect;
+    float d = length(p);
+    float glow = smoothstep(uP.y, 0.0, d) * uP.x;
+    float streak = smoothstep(0.04, 0.0, abs(p.y)) * smoothstep(0.9, 0.0, abs(p.x)) * uP.x * 0.35;
+    outColor = c + uQ.rgb * (glow * 0.8 + streak);
+  } else if (uType == 35) {
+    vec2 p = (uv - 0.5) / max(uP.x, 0.05) + 0.5 + vec2(uP.y, uP.z);
+    outColor = samp(fract(p));
+  } else if (uType == 36) {
+    vec3 flatColor = floor(c * max(uP.x, 2.0)) / max(uP.x, 2.0);
+    float lx = luma(samp(uv + vec2(uTexel.x * 1.5, 0.0))) - luma(samp(uv - vec2(uTexel.x * 1.5, 0.0)));
+    float ly = luma(samp(uv + vec2(0.0, uTexel.y * 1.5))) - luma(samp(uv - vec2(0.0, uTexel.y * 1.5)));
+    float edge = smoothstep(0.04, 0.18, length(vec2(lx, ly))) * uP.y;
+    outColor = mix(flatColor, vec3(0.04), edge);
+  } else if (uType == 37) {
+    float l = luma(c);
+    alphaMul *= smoothstep(uP.x - uP.y, uP.x + uP.y, l);
+  } else if (uType == 38) {
+    vec2 dir = vec2(cos(radians(uP.y)), sin(radians(uP.y)));
+    float edge = dot(uv - 0.5, dir) + 0.5;
+    alphaMul *= smoothstep(uP.x - uP.z, uP.x + uP.z, edge);
+  } else if (uType == 39) {
+    vec2 cell = floor(uv * vec2(max(uP.y, 1.0), max(uP.y, 1.0) / max(aspect, 0.1)));
+    alphaMul *= step(hash(cell), uP.x);
+  } else if (uType == 40) {
+    vec2 sh = vec2(cos(radians(uP.y)), sin(radians(uP.y))) * uP.x / uRes;
+    float spread = max(uP.z, 0.5) / uRes.x;
+    float sa = samp4(uv + sh).a * 0.4;
+    sa += samp4(uv + sh + vec2(spread, 0.0)).a * 0.15;
+    sa += samp4(uv + sh - vec2(spread, 0.0)).a * 0.15;
+    sa += samp4(uv + sh + vec2(0.0, spread)).a * 0.15;
+    sa += samp4(uv + sh - vec2(0.0, spread)).a * 0.15;
+    outColor = mix(uQ.rgb, c, a);
+    a = max(a, sa * 0.7);
+  } else if (uType == 41) {
+    vec2 gp = uv * uRes / max(uP.y, 1.0);
+    vec2 id = floor(gp);
+    vec2 local = fract(gp) - 0.5;
+    float r = hash(id);
+    local.x += sin(uTime * uP.z + r * 6.2831) * 0.3;
+    local.y += cos(uTime * uP.z * 0.7 + r * 4.0) * 0.3;
+    float dot = smoothstep(0.32, 0.0, length(local)) * step(r, uP.x);
+    outColor = mix(c, uQ.rgb, dot * 0.8);
+  } else if (uType == 42) {
+    vec2 p = uv - 0.5;
+    p.x *= aspect;
+    float r = length(p);
+    float ang = atan(p.y, p.x) / (PI * 2.0) + 0.5;
+    vec2 pol = vec2(ang, clamp(r / 0.75, 0.0, 1.0));
+    outColor = mix(c, samp(pol), uP.x);
+  } else if (uType == 43) {
+    vec2 p = uv - 0.5;
+    p.x *= aspect;
+    float d = length(p);
+    float lens = smoothstep(uP.y, 0.0, d);
+    p *= 1.0 - uP.x * lens * 0.45;
+    p.x /= aspect;
+    outColor = samp(p + 0.5);
+  } else if (uType == 44) {
+    vec2 dir = vec2(cos(radians(uP.z)), sin(radians(uP.z))) * uTexel * uP.x;
+    vec3 sum = c;
+    float weight = 1.0;
+    for (int i = 1; i < 5; i++) {
+      float w = pow(uP.y, float(i));
+      sum += samp(uv + dir * float(i)) * w;
+      weight += w;
+    }
+    outColor = sum / weight;
   }
 
   outColor = mix(c, outColor, clamp(uMix, 0.0, 1.0));
-  gl_FragColor = vec4(clamp(outColor, 0.0, 1.0), a);
+  gl_FragColor = vec4(clamp(outColor, 0.0, 1.0), clamp(a * alphaMul, 0.0, 1.0));
 }
 `;
 
