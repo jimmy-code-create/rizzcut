@@ -2,7 +2,7 @@
 
 A from-scratch, framework-free video editor. One JSON file describes a project; a canvas plays it live; the browser exports it. No build step, no dependencies, no downloaded media.
 
-**Status: phase 3 — a real editing surface with an AI driver.** The timeline format, the 24-asset library, the player/exporter and the editing surface are built. This pass adds device media import (video, photos, audio), chroma key, shape masks, blend modes, colour grading, crop/flip, speed with ramps, freeze frame, reverse, audio detach, keyframe authoring, SRT/VTT caption import, four canvas formats, export presets and a deep-blue workstation theme. Every one of those features is also a JSON operation, so an AI drives the editor through an MCP server, a CLI or `window.motionAI` without a special mode. Everything runs offline in the browser; the idea map is in [`docs/ROADMAP.md`](docs/ROADMAP.md) and the AI guide is [`docs/AI.md`](docs/AI.md).
+**Status: phase 4 — a real editing surface with a pro colour suite and an AI driver.** The timeline format, the 24-asset library, the player/exporter and the editing surface are built. This pass adds a full colourist's toolkit: a 33³ LUT grade with 17 controls, 21 named looks, per-channel tone curves, three lift/gamma/gain colour wheels, six HSL bands, RGB histogram and vectorscope, and an ordered stack of 24 GPU effects (blur, clarity, glow, light leak, duotone, halftone, kaleidoscope, twirl, glitch, VHS and more). Fifteen motion presets write ordinary keyframes, and import now dedupes files, probes Recorder WebM lengths, generates posters and reports a summary. Every feature is also a JSON operation, so an AI drives the editor through an MCP server, a CLI or `window.motionAI` without a special mode. Everything runs offline in the browser; the idea map is in [`docs/ROADMAP.md`](docs/ROADMAP.md) and the AI guide is [`docs/AI.md`](docs/AI.md).
 
 ## Structure
 
@@ -25,8 +25,13 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  │  ├─ model.js                  # compiles JSON into tracks/clips, samples keyframes, finds transitions
 │  │  └─ library.js                # loads index.json and the 24 asset files, merges param defaults
 │  ├─ render/
-│  │  ├─ renderer.js               # draws one frame at time t: content → key → grade → mask → composite
-│  │  ├─ effects.js                # chroma key, shape masks, colour grade, temperature, vignette, grain
+│  │  ├─ renderer.js               # draws one frame: content → key → effects → grade → mask → composite
+│  │  ├─ gl-effects.js             # WebGL effect passes + the LUT grade pass, with a canvas fallback
+│  │  ├─ effect-catalog.js         # 24 effects: ids, ranges, defaults, shader packing, validation
+│  │  ├─ grade.js                  # 33³ LUT builder (grade, curves, wheels, HSL) and CSS fallback
+│  │  ├─ looks.js                  # 21 named looks written as concrete colour values
+│  │  ├─ motion.js                 # 15 motion presets written as keyframes
+│  │  ├─ effects.js                # chroma key, shape masks, CSS grade fallback, vignette, grain
 │  │  ├─ text.js                   # wrapping, alignment and eight text animation presets
 │  │  └─ transitions.js            # eight transitions between two rendered layers
 │  ├─ audio/
@@ -35,7 +40,7 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  ├─ export/
 │  │  └─ mediarecorder.js          # canvas + audio capture to a WebM download
 │  ├─ ai/
-│  │  ├─ ops.js                    # the 26 operations: add, cut, look, keyframe, captions
+│  │  ├─ ops.js                    # the 35 operations: add, cut, look, grade, effects, curves, keyframe, captions
 │  │  └─ bridge.js                 # window.motionAI, attached to the live document
 │  └─ ui/
 │     ├─ shell.js                  # menus, tool rail, drawers, status bar
@@ -58,7 +63,9 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  ├─ 01-promo-16x9.json           # 10 s horizontal: three text beats, four SFX, keyframes
 │  ├─ 02-reel-9x16.json            # 8 s vertical: glitch, whip, shape wipe, volume ramps
 │  ├─ 03-motion-pack.json          # 12 s pack reel: eight new assets + generated backdrops
-│  └─ 04-effects-lab.json          # 12 s tour: chroma key, masks, blends, grading, crop, caption type
+│  ├─ 04-effects-lab.json          # 12 s tour: chroma key, masks, blends, grading, crop, caption type
+│  ├─ 05-ai-ops.json               # 16 s project written as 35 operations (and its generated result)
+│  └─ 06-grading-lab.json          # 12 s colour suite: looks, effects, curves, wheels, HSL, motion
 ├─ assets/
 │  ├─ library/
 │  │  ├─ index.json                # catalog of all 24 starter assets
@@ -67,7 +74,7 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  │  └─ sfx/                      # eight synthesized effects (four original, four new)
 │  └─ media/                       # generated SVG backdrops + your own footage/audio
 ├─ tools/
-│  ├─ selftest.mjs                 # Node checks: library, examples, rejections, all 26 operations
+│  ├─ selftest.mjs                 # Node checks: library, examples, rejections, all 35 operations
 │  ├─ check-templates.mjs          # Node checks: every New Project template/format/duration combination
 │  ├─ ai-core.mjs                  # shared assistant: catalog, session project, save/load, contract
 │  ├─ mcp.mjs                      # MCP server over stdio (13 tools, no dependencies)
@@ -89,9 +96,9 @@ python3 -m http.server 3000
 ## Use it
 
 - **New project** — pick a template (empty sequence, title sequence, product promo, social reel), format (16:9 / 9:16), frame rate, duration, background and whether to include sound design. The preview is the real renderer drawing the sequence you are about to create.
-- **Import** — press the drive button in the bin, **File → Import media…**, or drop files anywhere on the window. Video, photos and audio are read locally by the browser (they are never uploaded) and land on the timeline at the playhead. Saved projects reference them as `local://<name>`, so reopening one offers a **Relink** button rather than drawing a blank.
+- **Import** — press the drive button in the bin, **File → Import media…**, or drop files anywhere on the window. Video, photos and audio are read locally by the browser (they are never uploaded). Files that are already in the bin are skipped by name + size, unreadable files are named in the status bar, real durations are probed (including WebM written by MediaRecorder, which reports an infinite duration until it is scanned), and the first frame becomes a poster in the bin. Multiple files land one after another from the playhead, and the first is selected so its inspector is already open. Saved projects reference them as `local://<name>`, so reopening one offers a **Relink** button rather than drawing a blank.
 - **Project bin** — lists media, then the clips on every track, and jumps to them. The **Library** tab is the 24-asset catalog with filters, parameter defaults and an apply action for the selected clip.
-- **Inspector** — with nothing selected it edits project settings; with a clip selected it edits timing, text, colours, box, entrance animation, transition, sound parameters and transform. Text clips also get five one-click **type treatments**: Editorial, Brutalist, Terminal, Cinema and Signal. Every visual clip adds **Crop, flip & rotate**, **Colour** (looks plus brightness/contrast/saturation/temperature/hue/vignette/grain), **Mask** (rect, ellipse, triangle, polygon, feather, invert), **Background removal** (chroma key with tolerance, softness and spill) and **Keyframes**. Video adds **Speed & motion**: rate, speed ramps, freeze and reverse.
+- **Inspector** — with nothing selected it edits project settings; with a clip selected it edits timing, text, colours, box, entrance animation, transition, sound parameters and transform. Text clips also get five one-click **type treatments**: Editorial, Brutalist, Terminal, Cinema and Signal. Every visual clip adds **Crop, flip & rotate**, **Colour & filters** (21 looks, 18 sliders for light, colour, detail and finish), **Tone curves** (master/R/G/B spline editors), **Colour wheels** (shadows/midtones/highlights with luma), **HSL bands**, **Scopes** (live RGB histogram and vectorscope), **Effect stack** (add, reorder, mix and tune up to 8 of 24 GPU effects), **Motion graphics** (15 keyframe presets), **Mask** (rect, ellipse, triangle, polygon, feather, invert), **Background removal** (chroma key with tolerance, softness and spill) and **Keyframes**. Video adds **Speed & motion**: rate, speed ramps, freeze and reverse.
 - **Keyframes** — pick a property, add a keyframe at the playhead, and every later edit of that property records a new keyframe there instead of changing the whole clip. Keyframes appear as diamonds on the clip.
 - **Captions** — **File → Import captions (SRT/VTT)…** turns a subtitle file into styled text clips on their own Captions track. No speech recognition is involved, and nothing leaves the page.
 - **Timeline** — click a clip to select, drag to move, drag either edge to trim, double-click to jump to its start. **Text** and **Sound** add clips at the playhead; **Split at playhead** cuts the selected clip. Audio clips that overlap are packed into stacked lanes. On phones the clip handles are wider and a bin pick closes the drawer so the edit is visible.
@@ -100,10 +107,22 @@ python3 -m http.server 3000
 - **Export** — choose full, 720p or 480p, a frame rate and a bitrate, then record the canvas and the audio bus for the project duration into a WebM (VP9 + Opus where supported).
 - **Formats** — 16:9, 9:16, 1:1 and 4:5. Positions are normalized, so switching keeps the layout; `fit: "blur"` fills the frame with a blurred copy behind a contained clip.
 
+## The colour suite
+
+- **One LUT, everywhere.** Grade + curves + wheels + HSL are baked into a 33³ 3D LUT and sampled once per frame, so the preview, the scopes and the export agree and the grade costs the same whether you use one control or all 27.
+- **Looks are values, not hidden state.** The 21 looks (Cinematic, Teal & orange, Noir, Bleach bypass, Warm film, Kodak 2383, Fuji 3510, Vintage, Matte, Punch, Vivid, Pastel, Cyberpunk, Neon, Infrared, Sepia, Day for night, Dream, VHS and Original) write real `grade`, `curves`, `wheels`, `hsl` and `effects` fields. The inspector shows exactly what changed and an AI can apply the same look by id.
+- **Effect stack.** Up to 8 of 24 effects run in order before the grade: blur, sharpen, clarity, glow, light leak, vignette, film grain, posterize, threshold, invert, duotone, edges, emboss, halftone, pixelate, chromatic aberration, kaleidoscope, mirror, twirl, bulge/pinch, wave, glitch, VHS and scanlines. Each card has a mix and its own generated controls.
+- **Tone curves and wheels.** Master/R/G/B curves are draggable splines; shadows, midtones and highlights each get a colour puck and a luma slider.
+- **HSL bands.** Reds, yellows, greens, cyans, blues and magentas can be shifted in hue, saturation and lightness without touching the rest of the frame.
+- **Scopes.** A live RGB histogram and a vectorscope sample the final composited frame, after the look.
+- **Motion graphics.** 15 presets (push-in, pull-out, punch, drift, orbit, float, shake, spin, pop, slide-in, rise-in, bounce, whip, strobe, breathe) write ordinary keyframes, so they stay editable and survive a round-trip through JSON.
+
 ## Drive it with an AI
 
-Every feature above is a JSON operation in `js/ai/ops.js` (26 of them). The same
-layer is exposed three ways, all validated by the same contract:
+Every feature above is a JSON operation in `js/ai/ops.js` (35 of them), including
+`setGrade`, `setEffects`, `addEffect`, `setCurves`, `setWheels`, `setHsl`,
+`applyLook` and `motionPreset`. The same layer is exposed three ways, all
+validated by the same contract:
 
 ```bash
 # CLI
@@ -131,8 +150,8 @@ with its index. `docs/AI.md` is the guide.
 ## Test it
 
 ```bash
-# 1. Library integrity, schema enums, five examples, rejected fixtures, effects, captions, all operations
-node tools/selftest.mjs          # 98 checks, exits non-zero on failure
+# 1. Library integrity, schema enums, six examples, rejected fixtures, effects, colour, captions, all operations
+node tools/selftest.mjs          # 124 checks, exits non-zero on failure
 
 # 2. Every template × format × frame rate × duration × sound option
 node tools/check-templates.mjs   # 1440 timelines, all accepted by validateProject
@@ -146,7 +165,8 @@ npx --yes ajv-cli@5 validate --spec=draft2020 \
   -d examples/02-reel-9x16.json \
   -d examples/03-motion-pack.json \
   -d examples/04-effects-lab.json \
-  -d examples/05-ai-showcase.json
+  -d examples/05-ai-showcase.json \
+  -d examples/06-grading-lab.json
 ```
 
 In the browser:
@@ -156,8 +176,13 @@ In the browser:
 - **index.html → File → Load example — Motion pack** — a 12 s reel that exercises all eight new text/transition assets, the four new sounds, and the generated image path.
 - **index.html → File → Load example — Effects lab** — a 12 s tour where a chroma-keyed subject sits over generated backdrops, a shape mask and two blend modes share the screen, and one clip is cropped, flipped and graded.
 - **index.html → File → Load example — AI showcase** — the 16 s project that `examples/05-ai-ops.json` builds operation by operation: four graded shots, a keyed subject, animated titles, captions and sound.
+- **index.html → File → Load example — Colour suite** — the 12 s reel that `examples/06-grading-ops.json` builds with 35 operations: three graded backdrops, a keyed subject, glow, kaleidoscope, scanlines, curves, wheels, HSL, motion presets and glow on type. It is also the visual regression fixture for the effect and grade pipeline.
 
-Verified in the browser: template previews, all four New Project templates, creating a 9:16 8 s social reel, adding/splitting/duplicating/deleting clips, inspector text edits and every text field, type presets, image transitions, audio fades and parameters, keyframe clearing, undo/redo, library asset application (including Word Cascade and Chime), drag clamping against a neighbour's transition allowance, all four new transition midpoints over generated backdrops, Save → Open round-trip, rejection of invalid JSON without dropping the open project, focus trapping in the New Project dialog, and a 12 s image + audio export (`motion-pack.webm`, 3.0 MB, `video/webm;codecs=vp9,opus`). Mobile was audited at 432, 390, 360 and 320 px including drawers, touch dragging, sticky library details and the New Project dialog. Not verified: audio was not monitored by ear, real iOS Safari was not available, and video import still has no sample footage.
+Verified in the browser: template previews, all four New Project templates, creating a 9:16 8 s social reel, adding/splitting/duplicating/deleting clips, inspector text edits and every text field, type presets, image transitions, audio fades and parameters, keyframe clearing, undo/redo, library asset application (including Word Cascade and Chime), drag clamping against a neighbour's transition allowance, all four new transition midpoints over generated backdrops, Save → Open round-trip, rejection of invalid JSON without dropping the open project, focus trapping in the New Project dialog, and a 12 s image + audio export (`motion-pack.webm`, 3.0 MB, `video/webm;codecs=vp9,opus`).
+
+The colour pass was checked live in the browser: every look chip writes concrete grade/curves/wheels values; dragging a curve point writes `curves.master`; a wheel drag writes `wheels.shadows`; an HSL band writes `hsl.blues`; adding an effect creates a card and changes the frame; all 24 effects were sampled (kaleidoscope, invert, mirror, blur, posterize, duotone, edges and twirl visibly change pixels); the scopes paint a real histogram and vectorscope; the colour-suite example renders with an upright title, a clean chroma key and no LUT artefacts; and import of the 12.1 s WebM plus a PNG shows real durations, posters and sequential placement.
+
+Mobile was audited at 432, 390, 360 and 320 px including drawers, touch dragging, sticky library details and the New Project dialog. Not verified: audio was not monitored by ear, real iOS Safari was not available, and video import has been exercised with a generated WebM rather than camera footage.
 
 ## Audit pass
 
@@ -169,6 +194,7 @@ The editor is checked as a product, not only as a schema. Menus, panel collapse,
 2. **The editable document** (`js/project/doc.js`) holds the raw JSON, its compiled model, the current selection and an undo stack. Every UI action goes through it; it re-validates the edited JSON and refuses changes that would make the project illegal.
 3. **The asset library** is 24 JSON files. Each declares its id, category, tags, mood, duration and editable parameters, and the timeline may only reference them by id. `js/render/text.js`, `js/render/transitions.js` and `js/audio/sfx.js` implement them.
 4. **The player** compiles a project into tracks, draws one deterministic frame per `requestAnimationFrame`, renders each SFX once into an `AudioBuffer` so seeking is sample-exact, and records both streams with `MediaRecorder`.
+5. **The look pipeline** runs on the GPU: chroma key on the 2D canvas, then the ordered effect stack, then one grade pass that samples a 33³ LUT built from grade + curves + wheels + HSL, then the mask and the composite. If WebGL is missing, the grade falls back to CSS filters and the effect stack is skipped rather than drawing a wrong frame.
 
 ## Rules this project holds itself to
 

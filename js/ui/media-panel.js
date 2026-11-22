@@ -163,8 +163,15 @@ export function createMediaPanel({
         const thumb = el('span', 'bin-thumb');
         thumb.dataset.kind = item.kind;
         const url = registry?.urlFor?.(item.id);
-        if (url && item.kind === 'image') thumb.style.backgroundImage = `url("${url}")`;
-        else if (url && item.kind === 'video') {
+        const poster = registry?.posterFor?.(item.id);
+        if (poster) {
+          thumb.style.backgroundImage = `url("${poster}")`;
+          thumb.classList.add('bin-thumb--poster');
+        } else if (url && item.kind === 'image') {
+          thumb.style.backgroundImage = `url("${url}")`;
+          thumb.classList.add('bin-thumb--poster');
+        } else if (url && item.kind === 'video') {
+          // Until a poster is ready, show the first frame from the live URL.
           const video = document.createElement('video');
           video.src = url;
           video.muted = true;
@@ -181,7 +188,8 @@ export function createMediaPanel({
         body.append(el('strong', 'bin-item__name', item.name ?? item.id));
         const meta = [item.kind];
         if (item.duration) meta.push(`${(item.duration / 1000).toFixed(1)}s`);
-        if (offline) meta.push('offline');
+        if (item.width && item.height) meta.push(`${item.width}×${item.height}`);
+        if (offline) meta.push('offline — relink to see it');
         body.append(el('span', `bin-item__meta${offline ? ' is-warn' : ''}`, meta.join(' · ')));
         body.addEventListener('click', () => onAddMedia?.(item.id));
 

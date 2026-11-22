@@ -1,0 +1,50 @@
+[
+  { "op": "newProject", "name": "Colour suite", "duration": 12000, "aspect": "16:9", "fps": 30, "background": "#060A13" },
+
+  { "op": "addMedia", "id": "cascade", "kind": "image", "src": "assets/media/bg-cascade.svg", "name": "Cascade backdrop" },
+  { "op": "addMedia", "id": "iris", "kind": "image", "src": "assets/media/bg-iris.svg", "name": "Iris backdrop" },
+  { "op": "addMedia", "id": "sweep", "kind": "image", "src": "assets/media/bg-sweep.svg", "name": "Sweep backdrop" },
+  { "op": "addMedia", "id": "screen", "kind": "image", "src": "assets/media/green-screen.svg", "name": "Green screen subject" },
+
+  { "op": "addTrack", "type": "video", "id": "backdrops", "name": "Backdrops" },
+  { "op": "addTrack", "type": "video", "id": "subject", "name": "Subject" },
+  { "op": "addTrack", "type": "text", "id": "titles", "name": "Titles" },
+  { "op": "addTrack", "type": "audio", "id": "sound", "name": "Sound design" },
+
+  { "op": "addClip", "track": "backdrops", "media": "cascade", "at": 0, "duration": 4000, "id": "bd-cascade" },
+  { "op": "applyLook", "clipId": "bd-cascade", "look": "teal-orange" },
+  { "op": "addEffect", "clipId": "bd-cascade", "type": "glow", "params": { "amount": 0.5, "radius": 26, "threshold": 0.55 } },
+
+  { "op": "addClip", "track": "backdrops", "media": "iris", "at": 3800, "duration": 4000, "id": "bd-iris", "transition": { "asset": "transition/iris", "duration": 450 } },
+  { "op": "applyLook", "clipId": "bd-iris", "look": "cyberpunk" },
+  { "op": "addEffect", "clipId": "bd-iris", "type": "kaleidoscope", "params": { "segments": 8, "rotate": 10 } },
+  { "op": "addEffect", "clipId": "bd-iris", "type": "scanlines", "params": { "amount": 0.25, "spacing": 3 } },
+
+  { "op": "addClip", "track": "backdrops", "media": "sweep", "at": 7600, "duration": 4400, "id": "bd-sweep", "transition": { "asset": "transition/light-sweep", "duration": 450 } },
+  { "op": "applyLook", "clipId": "bd-sweep", "look": "warm-film" },
+  { "op": "setCurves", "clipId": "bd-sweep", "curves": { "master": [[0, 0.04], [0.35, 0.32], [0.75, 0.82], [1, 0.98]] } },
+  { "op": "setWheels", "clipId": "bd-sweep", "wheels": { "shadows": { "x": -0.3, "y": 0.35, "l": 0 }, "highlights": { "x": 0.6, "y": 0.25, "l": 0.05 } } },
+  { "op": "setHsl", "clipId": "bd-sweep", "hsl": { "greens": { "h": -12, "s": 0.2, "l": 0.03 } } },
+
+  { "op": "addClip", "track": "subject", "media": "screen", "at": 1800, "duration": 3400, "id": "subject-1" },
+  { "op": "updateClip", "clipId": "subject-1", "patch": { "fit": "contain", "key": { "color": "#00FF00", "tolerance": 0.32, "softness": 0.16, "spill": 0.45 } } },
+  { "op": "addEffect", "clipId": "subject-1", "type": "glow", "params": { "amount": 0.6, "radius": 18, "threshold": 0.72 } },
+  { "op": "motionPreset", "clipId": "subject-1", "preset": "push-in" },
+
+  { "op": "addClip", "track": "titles", "text": "COLOUR\nSUITE", "at": 400, "duration": 2800, "id": "title-colour", "style": { "font": "sans", "size": 0.12, "weight": 800, "color": "#EAF2FF", "align": "center" }, "box": { "x": 0.5, "y": 0.5, "width": 0.8, "valign": "middle" } },
+  { "op": "setAnimation", "clipId": "title-colour", "asset": "text/pop-in", "duration": 600 },
+  { "op": "addEffect", "clipId": "title-colour", "type": "glow", "params": { "amount": 0.55, "radius": 20, "threshold": 0.6 } },
+
+  { "op": "addClip", "track": "titles", "text": "CURVES · WHEELS · HSL", "at": 4200, "duration": 2800, "id": "title-tools", "style": { "font": "mono", "size": 0.06, "weight": 500, "color": "#7BF1FF", "align": "center" }, "box": { "x": 0.5, "y": 0.82, "width": 0.86, "valign": "middle" } },
+  { "op": "setAnimation", "clipId": "title-tools", "asset": "text/tracking-in", "duration": 700 },
+
+  { "op": "addClip", "track": "titles", "text": "EVERY EFFECT\nIS AN OPERATION", "at": 8000, "duration": 3000, "id": "title-ops", "style": { "font": "condensed", "size": 0.085, "weight": 900, "color": "#FFD9A0", "align": "center" }, "box": { "x": 0.5, "y": 0.5, "width": 0.84, "valign": "middle" } },
+  { "op": "setAnimation", "clipId": "title-ops", "asset": "text/word-cascade", "duration": 800 },
+
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/whoosh" }, "at": 0, "duration": 900, "id": "sfx-open" },
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/hit" }, "at": 3800, "duration": 900, "id": "sfx-hit" },
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/chime" }, "at": 7600, "duration": 900, "id": "sfx-chime" },
+  { "op": "addClip", "track": "sound", "sound": { "asset": "sfx/riser" }, "at": 9400, "duration": 1800, "id": "sfx-rise" },
+
+  { "op": "removeTrack", "track": "video" }
+]

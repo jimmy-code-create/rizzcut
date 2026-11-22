@@ -27,6 +27,7 @@ const EXAMPLES = {
   pack: 'examples/03-motion-pack.json',
   lab: 'examples/04-effects-lab.json',
   ai: 'examples/05-ai-showcase.json',
+  suite: 'examples/06-grading-lab.json',
 };
 
 const els = {
@@ -196,6 +197,7 @@ function renderInspector() {
     library: state.library,
     doc: state.doc,
     getTime: () => state.time,
+    getFrame: () => els.preview,
     onStatus: ({ tone, message }) => setStatus(message, tone),
     onSave: saveProject,
     onNewProject: openNewProject,
@@ -517,9 +519,17 @@ async function importMedia(files) {
   if (!list.length || !state.doc?.raw) return;
   setStatus(`Reading ${list.length} file${list.length === 1 ? '' : 's'}…`, 'busy');
 
-  const { items, skipped } = await registry.importFiles(list);
+  const { items, skipped } = await registry.importFiles(list, {
+    onProgress: (done, total, name) => {
+      if (total > 1) setStatus(`Reading ${done}/${total} · ${name}`, 'busy');
+    },
+  });
   if (!items.length) {
-    setStatus(`Nothing importable in that drop${skipped.length ? ` (${skipped.join(', ')})` : ''}`, 'warn');
+    const first = skipped[0];
+    setStatus(
+      first ? `Nothing imported — ${first.name}: ${first.reason}` : 'Nothing importable in that drop',
+      'warn',
+    );
     return;
   }
 
@@ -529,26 +539,44 @@ async function importMedia(files) {
     return;
   }
 
-  // Put what was dropped straight on the timeline: an import that then needs a
-  // second click in the bin is not the easy path.
-  let placed = 0;
+  // Place files one after another from the playhead: dropping five clips should
+  // never stack all five on one frame. Anything that does not fit stays in the
+  // bin, one click away from the timeline.
+  let cursor = state.time;
+  const created = [];
   for (const item of items) {
-    const result = state.doc.addMediaClip(item.id, state.time);
-    if (result.ok) placed += 1;
+    const result = state.doc.addMediaClip(item.id, cursor);
+    if (!result.ok) continue;
+    const clip = state.doc.raw.tracks
+      .flatMap((track) => track.clips)
+      .find((entry) => entry.id === result.created);
+    if (!clip) continue;
+    created.push(clip);
+    cursor = clip.start + clip.duration;
+    if (cursor >= state.doc.raw.duration) cursor = 0;
   }
+
   state.media?.setTab('project');
   els.tabProject.classList.add('is-active');
   els.tabLibrary.classList.remove('is-active');
   els.tabProject.setAttribute('aria-selected', 'true');
   els.tabLibrary.setAttribute('aria-selected', 'false');
 
-  const note = skipped.length ? ` · skipped ${skipped.join(', ')}` : '';
-  const placement = placed === items.length
-    ? `${placed} on the timeline`
-    : placed > 0
-      ? `${placed} on the timeline, the rest in the bin (no room at the playhead)`
-      : 'in the bin only — no room at the playhead, click one to place it';
-  setStatus(`Imported ${items.length} file${items.length === 1 ? '' : 's'} · ${placement}${note}`, 'ok');
+  if (created.length) {
+    state.doc.selectClip(created[0].id);
+    seek(created[0].start);
+  }
+
+  const count = items.length;
+  const note = skipped.length
+    ? ` · skipped ${skipped.length}: ${skipped.map((entry) => `${entry.name} (${entry.reason})`).join(', ')}`
+    : '';
+  const placement = created.length === count
+    ? `${count} on the timeline`
+    : created.length
+      ? `${created.length} of ${count} on the timeline, the rest in the bin`
+      : 'in the bin — no room at the playhead, click one to place it';
+  setStatus(`Imported ${count} file${count === 1 ? '' : 's'} · ${placement}${note}`, skipped.length ? 'warn' : 'ok');
 }
 
 async function relinkMedia(mediaId, file) {
@@ -578,6 +606,7 @@ const actions = {
   'example-pack': () => loadExample('pack'),
   'example-lab': () => loadExample('lab'),
   'example-ai': () => loadExample('ai'),
+  'example-suite': () => loadExample('suite'),
   export: handleExport,
   undo: () => {
     if (state.doc?.undo()) setStatus('Undo', 'ok');
@@ -892,6 +921,11 @@ async function boot() {
       state.relinkInput?.click();
     },
     registry,
+  });
+
+  registry.onPoster(() => {
+    if (!state.doc?.model) return;
+    state.media?.refresh({ project: state.doc.raw, model: state.doc.model, selection: state.doc.selection });
   });
 
   state.exportDialog = createExportDialog({ onExport: runExport });

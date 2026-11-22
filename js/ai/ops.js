@@ -29,6 +29,9 @@ import {
   formatValidation,
   validateProject,
 } from '../timeline/validate.js';
+import { EFFECT_TYPES, MAX_EFFECTS, effectDefaults } from '../render/effect-catalog.js';
+import { LOOK_IDS, lookPatch } from '../render/looks.js';
+import { MOTION_IDS, motionKeyframes } from '../render/motion.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -53,8 +56,17 @@ export const OPERATIONS = [
   { name: 'orderTracks', summary: 'Set the paint order. Later tracks draw over earlier ones; audio is never painted.', params: { order: 'array of every track id, bottom first' } },
   { name: 'setTrack', summary: 'Rename or mute a track, or set its volume.', params: { track: 'track id', name: 'string', muted: 'boolean', volume: '0-2' } },
   { name: 'removeTrack', summary: 'Remove a track (must be empty unless force is true).', params: { track: 'track id', force: 'boolean' } },
-  { name: 'addClip', summary: 'Add a text, video, image or audio clip. Type is inferred from the track and media; sensible text styling is applied when omitted.', params: { track: 'track id or type', at: 'ms or "end"', duration: 'ms', text: 'string', media: 'media id', sound: '{asset, params}', style: 'object', box: 'object', fit: 'cover | contain | stretch | blur' } },
-  { name: 'updateClip', summary: 'Deep-merge any clip field: transform, style, opacity, fit, speed, crop, flip, grade, mask, key, blend, transition, animation. null deletes a field.', params: { clipId: 'string', patch: 'object' } },
+  { name: 'addClip', summary: 'Add a text, video, image or audio clip. Type is inferred from the track and media; sensible text styling is applied when omitted. Pass transition:{asset, duration} to open on a transition that overlaps the previous clip.', params: { track: 'track id or type', at: 'ms or "end"', duration: 'ms', text: 'string', media: 'media id', sound: '{asset, params}', style: 'object', box: 'object', fit: 'cover | contain | stretch | blur', transition: '{asset, duration, params}' } },
+  { name: 'updateClip', summary: 'Deep-merge any clip field: transform, style, opacity, fit, speed, crop, flip, grade, curves, wheels, hsl, effects, mask, key, blend, transition, animation. null deletes a field.', params: { clipId: 'string', patch: 'object' } },
+  { name: 'setGrade', summary: `Replace the colour grade (${GRADE_KEYS.join(', ')}). null clears it.`, params: { clipId: 'string', grade: 'object | null' } },
+  { name: 'setEffects', summary: `Replace the ordered effect stack (max ${MAX_EFFECTS}). null clears it. Unknown types and out-of-range parameters are rejected.`, params: { clipId: 'string', effects: `array of {type: ${EFFECT_TYPES.slice(0, 6).join(' | ')} | …}` } },
+  { name: 'addEffect', summary: 'Append one effect to the stack; omitted parameters take their defaults.', params: { clipId: 'string', type: EFFECT_TYPES.join(' | '), params: 'object' } },
+  { name: 'removeEffect', summary: 'Remove the effect at an index (0 is the first pass).', params: { clipId: 'string', index: 'integer' } },
+  { name: 'setCurves', summary: 'Tone curves per channel: master, r, g, b as [[x, y], …] points in 0..1. null clears them.', params: { clipId: 'string', curves: 'object | null' } },
+  { name: 'setWheels', summary: 'Lift/gamma/gain wheels: shadows, midtones, highlights as {x, y, l} (−1..1, luma −0.5..0.5). null clears them.', params: { clipId: 'string', wheels: 'object | null' } },
+  { name: 'setHsl', summary: 'Per-band HSL: reds, yellows, greens, cyans, blues, magentas as {h, s, l}. null clears them.', params: { clipId: 'string', hsl: 'object | null' } },
+  { name: 'applyLook', summary: `Apply a named filter look, writing concrete grade/curve/wheel/effect values (${LOOK_IDS.join(', ')}). "original" clears the colour treatment.`, params: { clipId: 'string', look: LOOK_IDS.join(' | ') } },
+  { name: 'motionPreset', summary: `Write a motion-graphics preset as keyframes (${MOTION_IDS.join(', ')}).`, params: { clipId: 'string', preset: MOTION_IDS.join(' | ') } },
   { name: 'removeClip', summary: 'Delete a clip.', params: { clipId: 'string' } },
   { name: 'moveClip', summary: 'Move a clip to a new start time and optionally another track of the same type.', params: { clipId: 'string', start: 'ms', track: 'track id' } },
   { name: 'trimClip', summary: 'Trim one or both edges; the source offset follows automatically for media clips.', params: { clipId: 'string', start: 'ms', end: 'ms', duration: 'ms', trimStart: 'ms' } },
@@ -327,9 +339,37 @@ const HANDLERS = {
     const duration = op.duration === undefined ? 2000 : Math.round(op.duration);
     if (!Number.isInteger(duration) || duration < 50) throw new Error('duration must be an integer of at least 50 ms');
     const start = resolveAt(track, op.at, duration);
-    requireFree(track, start, duration);
+    // A clip can be added already overlapping its predecessor when it also
+    // brings the transition that covers the overlap. That is the only way the
+    // operation layer could author the transitions the hand-written examples
+    // use, and it keeps `addClip` + `setTransition` in one atomic step.
+    const transitionSpec = isObject(op.transition) ? op.transition : null;
+    let transitionDuration = 0;
+    if (transitionSpec) {
+      if (!transitionSpec.asset) throw new Error('transition needs an asset id');
+      transitionDuration = Math.round(requireNumber(transitionSpec.duration ?? 400, 'transition duration', 100, 2000));
+      const previous = track.clips
+        .filter((item) => item.start < start)
+        .sort((a, b) => b.start - a.start)[0];
+      const overlap = previous ? previous.start + previous.duration - start : 0;
+      if (!previous || overlap <= 0) {
+        throw new Error('a transition needs a previous clip on the same track to overlap');
+      }
+      if (overlap > transitionDuration) {
+        throw new Error(`the overlap (${overlap} ms) is longer than the transition (${transitionDuration} ms)`);
+      }
+    } else {
+      requireFree(track, start, duration);
+    }
 
     const clip = { id: op.id ? String(op.id) : uniqueId(project, type === 'text' ? (op.name ?? 'title') : type), type, start, duration };
+    if (transitionSpec) {
+      clip.transitionIn = {
+        asset: String(transitionSpec.asset),
+        duration: transitionDuration,
+        ...(transitionSpec.params ? { params: clone(transitionSpec.params) } : {}),
+      };
+    }
 
     if (type === 'text') {
       if (typeof op.text !== 'string' || !op.text) throw new Error('a text clip needs "text"');
@@ -406,6 +446,20 @@ const HANDLERS = {
     }
     clip.start = start;
     clip.duration = end - start;
+
+    // Keyframe times are relative to the clip, so trimming the left edge shifts
+    // them; trimming the right edge drops anything now past the end. Without
+    // this a trim would leave keyframes outside the clip and fail validation.
+    if (isObject(clip.keyframes)) {
+      for (const [name, points] of Object.entries(clip.keyframes)) {
+        const kept = points
+          .map((point) => ({ ...point, t: Math.round(point.t - delta) }))
+          .filter((point) => point.t >= 0 && point.t <= clip.duration);
+        if (kept.length) clip.keyframes[name] = kept;
+        else delete clip.keyframes[name];
+      }
+      if (!Object.keys(clip.keyframes).length) delete clip.keyframes;
+    }
     track.clips.sort((a, b) => a.start - b.start);
   },
 
@@ -564,6 +618,92 @@ const HANDLERS = {
     }
   },
 
+  setGrade(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    if (op.grade === null) delete clip.grade;
+    else if (isObject(op.grade)) clip.grade = clone(op.grade);
+    else throw new Error('grade must be an object or null');
+  },
+
+  setEffects(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    if (op.effects === null) {
+      delete clip.effects;
+      return;
+    }
+    if (!Array.isArray(op.effects)) throw new Error('effects must be an array or null');
+    if (op.effects.length > MAX_EFFECTS) throw new Error(`a clip holds at most ${MAX_EFFECTS} effects`);
+    clip.effects = op.effects.map((effect) => {
+      if (!isObject(effect)) throw new Error('each effect must be an object');
+      if (!EFFECT_TYPES.includes(effect.type)) {
+        throw new Error(`unknown effect "${effect.type}" (allowed: ${EFFECT_TYPES.join(', ')})`);
+      }
+      return { type: effect.type, ...effectDefaults(effect.type), ...clone(effect) };
+    });
+  },
+
+  addEffect(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    if (!EFFECT_TYPES.includes(op.type)) {
+      throw new Error(`unknown effect "${op.type}" (allowed: ${EFFECT_TYPES.join(', ')})`);
+    }
+    const list = clip.effects ?? [];
+    if (list.length >= MAX_EFFECTS) throw new Error(`a clip holds at most ${MAX_EFFECTS} effects`);
+    const params = op.params === undefined ? {} : op.params;
+    if (!isObject(params)) throw new Error('params must be an object');
+    clip.effects = [...list, { type: op.type, ...effectDefaults(op.type), ...clone(params) }];
+  },
+
+  removeEffect(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    const list = clip.effects ?? [];
+    const index = op.index ?? 0;
+    if (!Number.isInteger(index) || index < 0 || index >= list.length) {
+      throw new Error(list.length ? `index must be 0-${list.length - 1}` : 'this clip has no effects');
+    }
+    const next = list.filter((_, i) => i !== index);
+    if (next.length) clip.effects = next;
+    else delete clip.effects;
+  },
+
+  setCurves(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    if (op.curves === null) delete clip.curves;
+    else if (isObject(op.curves)) clip.curves = clone(op.curves);
+    else throw new Error('curves must be an object or null');
+  },
+
+  setWheels(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    if (op.wheels === null) delete clip.wheels;
+    else if (isObject(op.wheels)) clip.wheels = clone(op.wheels);
+    else throw new Error('wheels must be an object or null');
+  },
+
+  setHsl(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    if (op.hsl === null) delete clip.hsl;
+    else if (isObject(op.hsl)) clip.hsl = clone(op.hsl);
+    else throw new Error('hsl must be an object or null');
+  },
+
+  applyLook(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    const patch = lookPatch(op.look);
+    if (!patch) throw new Error(`unknown look "${op.look}" (allowed: ${LOOK_IDS.join(', ')})`);
+    for (const key of ['grade', 'curves', 'wheels', 'hsl', 'effects']) {
+      if (patch[key] === undefined) delete clip[key];
+      else clip[key] = clone(patch[key]);
+    }
+  },
+
+  motionPreset(project, op) {
+    const { clip } = findClip(project, op.clipId);
+    const built = motionKeyframes(op.preset, clip.duration);
+    if (!built) throw new Error(`unknown motion preset "${op.preset}" (allowed: ${MOTION_IDS.join(', ')})`);
+    clip.keyframes = { ...(clip.keyframes ?? {}), ...built };
+  },
+
   setTransition(project, op) {
     const { clip } = findClip(project, op.clipId);
     if (!op.asset) throw new Error('needs a transition asset id');
@@ -712,8 +852,9 @@ export function describeProject(project) {
       if (clip.text) entry.text = clip.text.length > 60 ? `${clip.text.slice(0, 57)}…` : clip.text;
       if (clip.media) entry.media = clip.media;
       if (clip.sound) entry.sound = clip.sound.asset;
-      const effects = ['crop', 'flip', 'grade', 'mask', 'key', 'blend'].filter((key) => clip[key] !== undefined);
+      const effects = ['crop', 'flip', 'grade', 'curves', 'wheels', 'hsl', 'mask', 'key', 'blend'].filter((key) => clip[key] !== undefined);
       if (effects.length) entry.look = effects;
+      if (clip.effects?.length) entry.effects = clip.effects.map((effect) => effect.type);
       if (clip.keyframes) entry.keyframes = Object.keys(clip.keyframes);
       if (clip.transitionIn) entry.transitionIn = clip.transitionIn.asset;
       clips.push(entry);

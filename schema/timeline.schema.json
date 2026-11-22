@@ -5,29 +5,58 @@
   "description": "One JSON file describes one whole video project. Rules: every time value is an integer number of milliseconds; every geometric value is normalized to the canvas (0-1); every id is a lowercase slug. Unknown properties are rejected. Library references (text/pop-in, transition/whip, sfx/hit, ...) are resolved against assets/library/index.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "name", "canvas", "duration", "tracks"],
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "canvas",
+    "duration",
+    "tracks"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1, "description": "Format version. Always 1 for this schema." },
-    "id": { "$ref": "#/$defs/id" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "description": { "type": "string", "maxLength": 500 },
-    "canvas": { "$ref": "#/$defs/canvas" },
-    "duration": { "type": "integer", "minimum": 500, "maximum": 600000, "description": "Total project length in ms. Renders as 500..600000." },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Format version. Always 1 for this schema."
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "canvas": {
+      "$ref": "#/$defs/canvas"
+    },
+    "duration": {
+      "type": "integer",
+      "minimum": 500,
+      "maximum": 600000,
+      "description": "Total project length in ms. Renders as 500..600000."
+    },
     "media": {
       "type": "array",
       "maxItems": 200,
       "description": "Source files used by video/image/audio clips. Empty is valid: a project can be text and synthesized sound only.",
-      "items": { "$ref": "#/$defs/mediaItem" }
+      "items": {
+        "$ref": "#/$defs/mediaItem"
+      }
     },
     "tracks": {
       "type": "array",
       "minItems": 1,
       "maxItems": 16,
       "description": "Array order is render order: index 0 is the bottom layer, the last track draws on top.",
-      "items": { "$ref": "#/$defs/track" }
+      "items": {
+        "$ref": "#/$defs/track"
+      }
     }
   },
-
   "$defs": {
     "id": {
       "type": "string",
@@ -51,103 +80,261 @@
       "maximum": 2,
       "description": "Fraction of the canvas dimension, measured from the center. Negative moves left/up."
     },
-
     "canvas": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["aspect", "fps", "background"],
+      "required": [
+        "aspect",
+        "fps",
+        "background"
+      ],
       "properties": {
         "aspect": {
-          "enum": ["16:9", "9:16", "1:1", "4:5"],
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5"
+          ],
           "description": "16:9 renders at 1920x1080, 9:16 at 1080x1920, 1:1 at 1080x1080, 4:5 at 1080x1350."
         },
-        "fps": { "enum": [24, 25, 30, 50, 60] },
-        "background": { "$ref": "#/$defs/color", "description": "Canvas fill behind every track." }
+        "fps": {
+          "enum": [
+            24,
+            25,
+            30,
+            50,
+            60
+          ]
+        },
+        "background": {
+          "$ref": "#/$defs/color",
+          "description": "Canvas fill behind every track."
+        }
       }
     },
-
     "mediaItem": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "src"],
+      "required": [
+        "id",
+        "kind",
+        "src"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "kind": { "enum": ["video", "image", "audio"] },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "video",
+            "image",
+            "audio"
+          ]
+        },
         "src": {
           "type": "string",
           "minLength": 1,
           "maxLength": 500,
           "description": "Relative path inside assets/media/ or an absolute https URL."
         },
-        "name": { "type": "string", "maxLength": 120 },
-        "duration": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "Optional known source length in ms." },
-        "width": { "type": "integer", "minimum": 1, "description": "Known source width in pixels, for imported images and video." },
-        "height": { "type": "integer", "minimum": 1 }
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000,
+          "description": "Optional known source length in ms."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Known source width in pixels, for imported images and video."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
-
     "track": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type", "clips"],
+      "required": [
+        "id",
+        "type",
+        "clips"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "maxLength": 80 },
-        "type": { "enum": ["video", "text", "audio"] },
-        "muted": { "type": "boolean" },
-        "volume": { "type": "number", "minimum": 0, "maximum": 2 },
-        "clips": { "type": "array", "maxItems": 100, "items": {} }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "type": {
+          "enum": [
+            "video",
+            "text",
+            "audio"
+          ]
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "volume": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "clips": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {}
+        }
       },
       "allOf": [
         {
-          "if": { "required": ["type"], "properties": { "type": { "const": "video" } } },
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "video"
+              }
+            }
+          },
           "then": {
             "properties": {
               "clips": {
                 "type": "array",
-                "items": { "oneOf": [{ "$ref": "#/$defs/videoClip" }, { "$ref": "#/$defs/imageClip" }] }
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/videoClip"
+                    },
+                    {
+                      "$ref": "#/$defs/imageClip"
+                    }
+                  ]
+                }
               }
             }
           }
         },
         {
-          "if": { "required": ["type"], "properties": { "type": { "const": "text" } } },
-          "then": { "properties": { "clips": { "type": "array", "items": { "$ref": "#/$defs/textClip" } } } }
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "clips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/textClip"
+                }
+              }
+            }
+          }
         },
         {
-          "if": { "required": ["type"], "properties": { "type": { "const": "audio" } } },
-          "then": { "properties": { "clips": { "type": "array", "items": { "$ref": "#/$defs/audioClip" } } } }
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "audio"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "clips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/audioClip"
+                }
+              }
+            }
+          }
         }
       ]
     },
-
     "clipBase": {
       "$comment": "Fields shared by every clip type. Never used on its own.",
       "type": "object",
-      "required": ["id", "start", "duration"],
+      "required": [
+        "id",
+        "start",
+        "duration"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "start": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "Offset from the start of the project, in ms." },
-        "duration": { "type": "integer", "minimum": 50, "maximum": 600000 },
-        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
-        "transform": { "$ref": "#/$defs/transform" },
-        "keyframes": { "$ref": "#/$defs/keyframes" },
-        "transitionIn": { "$ref": "#/$defs/transitionIn" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000,
+          "description": "Offset from the start of the project, in ms."
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 600000
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "keyframes": {
+          "$ref": "#/$defs/keyframes"
+        },
+        "transitionIn": {
+          "$ref": "#/$defs/transitionIn"
+        }
       }
     },
-
     "transform": {
       "type": "object",
       "additionalProperties": false,
       "description": "Static placement for visual clips. Keyframes of x/y/scale/rotate override these values per frame.",
       "properties": {
-        "x": { "$ref": "#/$defs/offset" },
-        "y": { "$ref": "#/$defs/offset" },
-        "scale": { "type": "number", "minimum": 0.05, "maximum": 8 },
-        "rotate": { "type": "number", "minimum": -360, "maximum": 360, "description": "Degrees, clockwise." }
+        "x": {
+          "$ref": "#/$defs/offset"
+        },
+        "y": {
+          "$ref": "#/$defs/offset"
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8
+        },
+        "rotate": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Degrees, clockwise."
+        }
       }
     },
-
     "keyframeList": {
       "type": "array",
       "minItems": 1,
@@ -156,30 +343,59 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["t", "v"],
+        "required": [
+          "t",
+          "v"
+        ],
         "properties": {
-          "t": { "type": "integer", "minimum": 0, "maximum": 600000 },
-          "v": { "type": "number" },
-          "ease": { "enum": ["linear", "easeIn", "easeOut", "easeInOut", "step"] }
+          "t": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600000
+          },
+          "v": {
+            "type": "number"
+          },
+          "ease": {
+            "enum": [
+              "linear",
+              "easeIn",
+              "easeOut",
+              "easeInOut",
+              "step"
+            ]
+          }
         }
       }
     },
-
     "keyframes": {
       "type": "object",
       "additionalProperties": false,
       "description": "Animatable properties. opacity and volume are 0..1; x and y are offsets in canvas fractions; scale is a multiplier; rotate is degrees; speed is a playback rate for video clips (a speed ramp).",
       "properties": {
-        "opacity": { "$ref": "#/$defs/keyframeList" },
-        "volume": { "$ref": "#/$defs/keyframeList" },
-        "x": { "$ref": "#/$defs/keyframeList" },
-        "y": { "$ref": "#/$defs/keyframeList" },
-        "scale": { "$ref": "#/$defs/keyframeList" },
-        "rotate": { "$ref": "#/$defs/keyframeList" },
-        "speed": { "$ref": "#/$defs/keyframeList" }
+        "opacity": {
+          "$ref": "#/$defs/keyframeList"
+        },
+        "volume": {
+          "$ref": "#/$defs/keyframeList"
+        },
+        "x": {
+          "$ref": "#/$defs/keyframeList"
+        },
+        "y": {
+          "$ref": "#/$defs/keyframeList"
+        },
+        "scale": {
+          "$ref": "#/$defs/keyframeList"
+        },
+        "rotate": {
+          "$ref": "#/$defs/keyframeList"
+        },
+        "speed": {
+          "$ref": "#/$defs/keyframeList"
+        }
       }
     },
-
     "visualEffects": {
       "type": "object",
       "description": "Optional look and compositing properties shared by every visual clip.",
@@ -187,49 +403,206 @@
         "crop": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["x", "y", "w", "h"],
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
           "description": "Sub-rectangle of the source, in fractions of its own width and height.",
           "properties": {
-            "x": { "type": "number", "minimum": 0, "maximum": 1 },
-            "y": { "type": "number", "minimum": 0, "maximum": 1 },
-            "w": { "type": "number", "minimum": 0.02, "maximum": 1 },
-            "h": { "type": "number", "minimum": 0.02, "maximum": 1 }
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "w": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 1
+            },
+            "h": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 1
+            }
           }
         },
-        "flip": { "enum": ["none", "horizontal", "vertical", "both"] },
+        "flip": {
+          "enum": [
+            "none",
+            "horizontal",
+            "vertical",
+            "both"
+          ]
+        },
         "blend": {
-          "enum": ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"],
+          "enum": [
+            "normal",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "color-dodge",
+            "color-burn",
+            "hard-light",
+            "soft-light",
+            "difference",
+            "exclusion"
+          ],
           "description": "Composites this clip against the tracks underneath it."
         },
         "grade": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Colour grading. brightness/contrast/saturation/temperature are -1..1, hue is -180..180 degrees, vignette and grain are 0..1, blur is 0..40 px.",
+          "description": "Colour grading. exposure, brightness, contrast, saturation, vibrance, temperature, tint, highlights, shadows, whites and blacks are -1..1 (exposure -2..2), hue is -180..180 degrees, fade/vignette/grain are 0..1, blur is 0..40 px, clarity is 0..2.",
           "properties": {
-            "brightness": { "type": "number", "minimum": -1, "maximum": 1 },
-            "contrast": { "type": "number", "minimum": -1, "maximum": 1 },
-            "saturation": { "type": "number", "minimum": -1, "maximum": 1 },
-            "temperature": { "type": "number", "minimum": -1, "maximum": 1 },
-            "hue": { "type": "number", "minimum": -180, "maximum": 180 },
-            "vignette": { "type": "number", "minimum": 0, "maximum": 1 },
-            "blur": { "type": "number", "minimum": 0, "maximum": 40 },
-            "grain": { "type": "number", "minimum": 0, "maximum": 1 }
+            "exposure": {
+              "type": "number",
+              "minimum": -2,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "contrast": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "vibrance": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "temperature": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "tint": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "hue": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "highlights": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "shadows": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "whites": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "blacks": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "fade": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "blur": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            },
+            "grain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "clarity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            }
           }
         },
         "mask": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["shape", "x", "y", "w", "h"],
+          "required": [
+            "shape",
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
           "description": "Keeps the clip inside a shape. Coordinates are canvas fractions.",
           "properties": {
-            "shape": { "enum": ["rect", "ellipse", "triangle", "polygon"] },
-            "x": { "type": "number", "minimum": -0.5, "maximum": 1.5 },
-            "y": { "type": "number", "minimum": -0.5, "maximum": 1.5 },
-            "w": { "type": "number", "minimum": 0.01, "maximum": 2 },
-            "h": { "type": "number", "minimum": 0.01, "maximum": 2 },
-            "feather": { "type": "number", "minimum": 0, "maximum": 0.5 },
-            "rotate": { "type": "number", "minimum": -180, "maximum": 180 },
-            "invert": { "type": "boolean" },
+            "shape": {
+              "enum": [
+                "rect",
+                "ellipse",
+                "triangle",
+                "polygon"
+              ]
+            },
+            "x": {
+              "type": "number",
+              "minimum": -0.5,
+              "maximum": 1.5
+            },
+            "y": {
+              "type": "number",
+              "minimum": -0.5,
+              "maximum": 1.5
+            },
+            "w": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 2
+            },
+            "h": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 2
+            },
+            "feather": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            },
+            "rotate": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "invert": {
+              "type": "boolean"
+            },
             "points": {
               "type": "array",
               "minItems": 3,
@@ -238,7 +611,11 @@
                 "type": "array",
                 "minItems": 2,
                 "maxItems": 2,
-                "items": { "type": "number", "minimum": -0.5, "maximum": 1.5 }
+                "items": {
+                  "type": "number",
+                  "minimum": -0.5,
+                  "maximum": 1.5
+                }
               }
             }
           }
@@ -246,151 +623,749 @@
         "key": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["color"],
+          "required": [
+            "color"
+          ],
           "description": "Chroma key: removes the chosen screen colour.",
           "properties": {
-            "color": { "$ref": "#/$defs/color" },
-            "tolerance": { "type": "number", "minimum": 0, "maximum": 1 },
-            "softness": { "type": "number", "minimum": 0, "maximum": 1 },
-            "spill": { "type": "number", "minimum": 0, "maximum": 1 }
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "tolerance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "softness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "spill": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "effects": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "Ordered effect stack, applied before the grade. Parameter schemas live in js/render/effect-catalog.js and are enforced by js/timeline/validate.js.",
+          "items": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "blur",
+                  "sharpen",
+                  "clarity",
+                  "glow",
+                  "lightLeak",
+                  "vignette",
+                  "grain",
+                  "posterize",
+                  "threshold",
+                  "invert",
+                  "duotone",
+                  "edges",
+                  "emboss",
+                  "halftone",
+                  "pixelate",
+                  "chromatic",
+                  "kaleidoscope",
+                  "mirror",
+                  "twirl",
+                  "bulge",
+                  "wave",
+                  "glitch",
+                  "vhs",
+                  "scanlines"
+                ]
+              },
+              "mix": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "curves": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Tone curves. Points are [x, y] in 0..1 and x must increase. master applies to all channels after r/g/b.",
+          "properties": {
+            "master": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 10,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "r": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 10,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "g": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 10,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "b": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 10,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        },
+        "wheels": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Lift/gamma/gain colour wheels. x and y are -1..1; l lifts or lowers the tonal range.",
+          "properties": {
+            "shadows": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -0.5,
+                  "maximum": 0.5
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            },
+            "midtones": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -0.5,
+                  "maximum": 0.5
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            },
+            "highlights": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -0.5,
+                  "maximum": 0.5
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        },
+        "hsl": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Per-band HSL adjustments. h is a hue shift in degrees; s and l are -1..1.",
+          "properties": {
+            "reds": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "s": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            },
+            "yellows": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "s": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            },
+            "greens": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "s": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            },
+            "cyans": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "s": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            },
+            "blues": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "s": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            },
+            "magentas": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "s": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "l": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            }
           }
         }
       }
     },
-
     "params": {
       "type": "object",
       "maxProperties": 12,
       "description": "Tuning values for a library asset. Each asset's metadata JSON lists the params it accepts, their type and their default; the timeline only carries overrides.",
-      "additionalProperties": { "anyOf": [{ "type": "number" }, { "type": "string" }, { "type": "boolean" }] }
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      }
     },
-
     "transitionIn": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["asset", "duration"],
+      "required": [
+        "asset",
+        "duration"
+      ],
       "description": "A transition into this clip. It blends with the clip that ends before it on the same track, or against the canvas background when there is no overlap.",
       "properties": {
-        "asset": { "enum": ["transition/fade", "transition/whip", "transition/zoom", "transition/shape-wipe", "transition/push", "transition/glitch-slice", "transition/iris", "transition/light-sweep"] },
-        "duration": { "type": "integer", "minimum": 100, "maximum": 2000 },
-        "params": { "$ref": "#/$defs/params" }
+        "asset": {
+          "enum": [
+            "transition/fade",
+            "transition/whip",
+            "transition/zoom",
+            "transition/shape-wipe",
+            "transition/push",
+            "transition/glitch-slice",
+            "transition/iris",
+            "transition/light-sweep"
+          ]
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 2000
+        },
+        "params": {
+          "$ref": "#/$defs/params"
+        }
       }
     },
-
     "textAnimation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["asset", "duration"],
+      "required": [
+        "asset",
+        "duration"
+      ],
       "properties": {
-        "asset": { "enum": ["text/pop-in", "text/typewriter", "text/slide-up", "text/glitch", "text/word-cascade", "text/tracking-in", "text/focus-pull", "text/center-wipe"] },
-        "duration": { "type": "integer", "minimum": 50, "maximum": 3000 },
-        "params": { "$ref": "#/$defs/params" }
+        "asset": {
+          "enum": [
+            "text/pop-in",
+            "text/typewriter",
+            "text/slide-up",
+            "text/glitch",
+            "text/word-cascade",
+            "text/tracking-in",
+            "text/focus-pull",
+            "text/center-wipe"
+          ]
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 3000
+        },
+        "params": {
+          "$ref": "#/$defs/params"
+        }
       }
     },
-
     "textStyle": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["font", "size", "weight", "color", "align"],
+      "required": [
+        "font",
+        "size",
+        "weight",
+        "color",
+        "align"
+      ],
       "properties": {
-        "font": { "enum": ["sans", "serif", "mono", "condensed"], "description": "Maps to a built-in font stack. No web fonts are downloaded." },
-        "size": { "type": "number", "minimum": 0.02, "maximum": 0.35, "description": "Cap height as a fraction of canvas height. 0.08 of 1080 is about 86px." },
-        "weight": { "enum": [300, 400, 500, 600, 700, 800, 900] },
-        "color": { "$ref": "#/$defs/color" },
-        "align": { "enum": ["left", "center", "right"] },
-        "lineHeight": { "type": "number", "minimum": 0.8, "maximum": 2.5, "description": "Multiplier of font size. Defaults to 1.15." }
+        "font": {
+          "enum": [
+            "sans",
+            "serif",
+            "mono",
+            "condensed"
+          ],
+          "description": "Maps to a built-in font stack. No web fonts are downloaded."
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 0.35,
+          "description": "Cap height as a fraction of canvas height. 0.08 of 1080 is about 86px."
+        },
+        "weight": {
+          "enum": [
+            300,
+            400,
+            500,
+            600,
+            700,
+            800,
+            900
+          ]
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "lineHeight": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 2.5,
+          "description": "Multiplier of font size. Defaults to 1.15."
+        }
       }
     },
-
     "textBox": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["x", "y", "width", "valign"],
+      "required": [
+        "x",
+        "y",
+        "width",
+        "valign"
+      ],
       "properties": {
-        "x": { "$ref": "#/$defs/normalized", "description": "Horizontal anchor." },
-        "y": { "$ref": "#/$defs/normalized", "description": "Vertical anchor." },
-        "width": { "type": "number", "minimum": 0.05, "maximum": 1, "description": "Wrap width as a fraction of canvas width." },
-        "valign": { "enum": ["top", "middle", "bottom"] }
+        "x": {
+          "$ref": "#/$defs/normalized",
+          "description": "Horizontal anchor."
+        },
+        "y": {
+          "$ref": "#/$defs/normalized",
+          "description": "Vertical anchor."
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "Wrap width as a fraction of canvas width."
+        },
+        "valign": {
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        }
       }
     },
-
     "videoClip": {
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/clipBase" }, { "$ref": "#/$defs/visualEffects" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/clipBase"
+        },
+        {
+          "$ref": "#/$defs/visualEffects"
+        }
+      ],
       "unevaluatedProperties": false,
-      "required": ["type", "media"],
+      "required": [
+        "type",
+        "media"
+      ],
       "properties": {
-        "type": { "const": "video" },
-        "media": { "$ref": "#/$defs/id", "description": "media[].id of a kind:video item." },
-        "trimStart": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "How far into the source to begin, in ms. Defaults to 0." },
-        "speed": { "type": "number", "minimum": 0.25, "maximum": 4, "description": "Playback rate. Defaults to 1." },
-        "fit": { "enum": ["cover", "contain", "stretch", "blur"], "description": "Defaults to cover. blur fills the frame with a blurred copy behind a contained clip." },
-        "loop": { "type": "boolean" },
-        "muted": { "type": "boolean" },
-        "freeze": { "type": "boolean", "description": "Hold the frame at trimStart for the whole clip." },
-        "reverse": { "type": "boolean", "description": "Play the source backwards. Stepped frame by frame, since browsers cannot play a video in reverse." }
+        "type": {
+          "const": "video"
+        },
+        "media": {
+          "$ref": "#/$defs/id",
+          "description": "media[].id of a kind:video item."
+        },
+        "trimStart": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000,
+          "description": "How far into the source to begin, in ms. Defaults to 0."
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4,
+          "description": "Playback rate. Defaults to 1."
+        },
+        "fit": {
+          "enum": [
+            "cover",
+            "contain",
+            "stretch",
+            "blur"
+          ],
+          "description": "Defaults to cover. blur fills the frame with a blurred copy behind a contained clip."
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "freeze": {
+          "type": "boolean",
+          "description": "Hold the frame at trimStart for the whole clip."
+        },
+        "reverse": {
+          "type": "boolean",
+          "description": "Play the source backwards. Stepped frame by frame, since browsers cannot play a video in reverse."
+        }
       }
     },
-
     "imageClip": {
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/clipBase" }, { "$ref": "#/$defs/visualEffects" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/clipBase"
+        },
+        {
+          "$ref": "#/$defs/visualEffects"
+        }
+      ],
       "unevaluatedProperties": false,
-      "required": ["type", "media"],
+      "required": [
+        "type",
+        "media"
+      ],
       "properties": {
-        "type": { "const": "image" },
-        "media": { "$ref": "#/$defs/id", "description": "media[].id of a kind:image item." },
-        "fit": { "enum": ["cover", "contain", "stretch", "blur"], "description": "Defaults to cover." }
+        "type": {
+          "const": "image"
+        },
+        "media": {
+          "$ref": "#/$defs/id",
+          "description": "media[].id of a kind:image item."
+        },
+        "fit": {
+          "enum": [
+            "cover",
+            "contain",
+            "stretch",
+            "blur"
+          ],
+          "description": "Defaults to cover."
+        }
       }
     },
-
     "textClip": {
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/clipBase" }, { "$ref": "#/$defs/visualEffects" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/clipBase"
+        },
+        {
+          "$ref": "#/$defs/visualEffects"
+        }
+      ],
       "unevaluatedProperties": false,
-      "required": ["type", "text", "style", "box"],
+      "required": [
+        "type",
+        "text",
+        "style",
+        "box"
+      ],
       "properties": {
-        "type": { "const": "text" },
-        "text": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Line breaks are written as \\n." },
-        "style": { "$ref": "#/$defs/textStyle" },
-        "box": { "$ref": "#/$defs/textBox" },
-        "animateIn": { "$ref": "#/$defs/textAnimation" },
-        "animateOut": { "$ref": "#/$defs/textAnimation" }
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Line breaks are written as \\n."
+        },
+        "style": {
+          "$ref": "#/$defs/textStyle"
+        },
+        "box": {
+          "$ref": "#/$defs/textBox"
+        },
+        "animateIn": {
+          "$ref": "#/$defs/textAnimation"
+        },
+        "animateOut": {
+          "$ref": "#/$defs/textAnimation"
+        }
       }
     },
-
     "audioClip": {
       "type": "object",
       "allOf": [
-        { "$ref": "#/$defs/clipBase" },
+        {
+          "$ref": "#/$defs/clipBase"
+        },
         {
           "oneOf": [
-            { "type": "object", "required": ["media"] },
-            { "type": "object", "required": ["sound"] }
+            {
+              "type": "object",
+              "required": [
+                "media"
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "sound"
+              ]
+            }
           ],
           "description": "Exactly one source: a media file, or a synthesized library sound."
         }
       ],
       "unevaluatedProperties": false,
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
-        "type": { "const": "audio" },
-        "media": { "$ref": "#/$defs/id", "description": "media[].id of a kind:audio item." },
+        "type": {
+          "const": "audio"
+        },
+        "media": {
+          "$ref": "#/$defs/id",
+          "description": "media[].id of a kind:audio item."
+        },
         "sound": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["asset"],
+          "required": [
+            "asset"
+          ],
           "description": "Synthesized with the Web Audio API at play time. No file involved.",
           "properties": {
-            "asset": { "enum": ["sfx/whoosh", "sfx/pop", "sfx/hit", "sfx/riser", "sfx/click", "sfx/sub-drop", "sfx/shutter", "sfx/chime"] },
-            "params": { "$ref": "#/$defs/params" }
+            "asset": {
+              "enum": [
+                "sfx/whoosh",
+                "sfx/pop",
+                "sfx/hit",
+                "sfx/riser",
+                "sfx/click",
+                "sfx/sub-drop",
+                "sfx/shutter",
+                "sfx/chime"
+              ]
+            },
+            "params": {
+              "$ref": "#/$defs/params"
+            }
           }
         },
-        "volume": { "type": "number", "minimum": 0, "maximum": 2 },
-        "fadeIn": { "type": "integer", "minimum": 0, "maximum": 10000 },
-        "fadeOut": { "type": "integer", "minimum": 0, "maximum": 10000 },
-        "trimStart": { "type": "integer", "minimum": 0, "maximum": 600000, "description": "How far into an imported audio file to begin, in ms." },
-        "muted": { "type": "boolean" }
+        "volume": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "fadeIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "fadeOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "trimStart": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000,
+          "description": "How far into an imported audio file to begin, in ms."
+        },
+        "muted": {
+          "type": "boolean"
+        }
       }
     }
   }

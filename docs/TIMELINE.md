@@ -99,13 +99,20 @@ Every clip has these:
 
 ### visual effects
 
-Every `video`, `image` and `text` clip accepts the same optional look properties. They are applied in this order: **content → chroma key → colour grade → mask → blend**.
+Every `video`, `image` and `text` clip accepts the same optional look properties. They are applied in this order: **content → chroma key → effect stack → colour grade → mask → blend**. The effect stack and grade run as ordered WebGL passes; when WebGL is unavailable the grade falls back to CSS filters and the effect stack is skipped rather than drawing a wrong frame.
 
 ```json
 "crop":  { "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8 },
 "flip":  "horizontal",
 "blend": "screen",
 "grade": { "contrast": 0.14, "saturation": 0.2, "temperature": 0.2, "vignette": 0.2, "grain": 0.1 },
+"effects": [
+  { "type": "clarity", "amount": 0.7, "radius": 12 },
+  { "type": "halftone", "size": 6, "angle": 15, "mix": 0.6 }
+],
+"curves": { "master": [[0, 0.04], [0.4, 0.38], [1, 0.98]] },
+"wheels": { "shadows": { "x": -0.4, "y": 0.3, "l": -0.02 }, "highlights": { "x": 0.5, "y": 0.2, "l": 0.04 } },
+"hsl": { "blues": { "h": 12, "s": 0.2, "l": 0 } },
 "mask":  { "shape": "ellipse", "x": 0.25, "y": 0.15, "w": 0.5, "h": 0.7, "feather": 0.06 },
 "key":   { "color": "#00FF00", "tolerance": 0.3, "softness": 0.15, "spill": 0.4 }
 ```
@@ -115,11 +122,11 @@ Every `video`, `image` and `text` clip accepts the same optional look properties
 | `crop` | `x`,`y`,`w`,`h` in source fractions; `x+w` and `y+h` ≤ 1 | Sub-rectangle of the source. |
 | `flip` | `none` \| `horizontal` \| `vertical` \| `both` | Mirror around the clip centre. |
 | `blend` | `normal` \| `multiply` \| `screen` \| `overlay` \| `darken` \| `lighten` \| `color-dodge` \| `color-burn` \| `hard-light` \| `soft-light` \| `difference` \| `exclusion` | Composites against the tracks underneath, not just its own track. |
-| `grade.brightness` / `contrast` / `saturation` | −1…1 | 0 is unchanged. |
-| `grade.temperature` | −1…1 | Negative cools, positive warms. |
-| `grade.hue` | −180…180 | Degrees. |
-| `grade.vignette` / `grain` | 0…1 | Darkened corners; film grain. |
-| `grade.blur` | 0…40 px | Soft focus. |
+| `grade` | 17 numeric controls, see below | Exposure, contrast, colour balance and lens/film character. |
+| `effects` | up to 8 `{ type, …params, mix? }` objects, see below | Ordered creative passes, applied before the grade. |
+| `curves` | `master`, `r`, `g`, `b` → 2–10 `[x, y]` points | Per-channel tone curves, 0–1, x ascending. |
+| `wheels` | `shadows`, `midtones`, `highlights` → `{x, y, l}` | Lift/gamma/gain colour wheels; `x`/`y` −1…1, `l` −0.5…0.5. |
+| `hsl` | `reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas` → `{h, s, l}` | Hue shift ±60°, saturation/lightness ±1. |
 | `mask.shape` | `rect` \| `ellipse` \| `triangle` \| `polygon` | Keeps the clip inside the shape. |
 | `mask.x` / `y` / `w` / `h` | canvas fractions | Position and size; may extend past the frame. |
 | `mask.feather` | 0…0.5 | Soft edge, as a fraction of the short side. |
@@ -131,6 +138,40 @@ Every `video`, `image` and `text` clip accepts the same optional look properties
 | `key.softness` | 0…1 | Width of the soft edge. |
 | `key.spill` | 0…1 | Pulls the key hue out of the surviving edge. |
 
+#### Grade controls
+
+All grade fields are optional; missing fields are neutral. The numbers are written into a 33³ 3D LUT so the preview, the scopes and the export show the same frame.
+
+| Key | Range | Meaning |
+| --- | --- | --- |
+| `exposure` | −2…2 stops | Linear light before the tone curve. |
+| `brightness` | −1…1 | Offset after exposure. |
+| `contrast` | −1…1 | S-curve around mid grey. |
+| `highlights` / `shadows` | −1…1 | Recover or push each end. |
+| `whites` / `blacks` | −1…1 | Move the clipping points. |
+| `saturation` | −1…1 | −1 is monochrome. |
+| `vibrance` | −1…1 | Saturation weighted toward muted colours. |
+| `temperature` | −1…1 | Negative cools, positive warms. |
+| `tint` | −1…1 | Green ↔ magenta. |
+| `hue` | −180…180° | Rotates every hue. |
+| `fade` | 0…1 | Lifts the black point for a matte film finish. |
+| `vignette` | 0…1 | Darkened corners, after the grade. |
+| `grain` | 0…1 | Deterministic film grain, after the grade. |
+| `blur` | 0…40 px | Soft focus, after the grade. |
+| `clarity` | 0…2 | Local micro-contrast. |
+
+#### Effect stack
+
+`effects` holds up to eight `{ "type": id, …params, "mix": 0…1 }` entries. Parameters sit directly on the effect object; every effect has defaults, so a missing param is legal. They run top to bottom, before the grade, and `mix` blends the effect against its input.
+
+| Group | Ids |
+| --- | --- |
+| Blur & sharpen | `blur`, `sharpen`, `clarity` |
+| Light | `glow`, `lightLeak`, `vignette`, `grain` |
+| Stylize | `posterize`, `threshold`, `invert`, `duotone`, `edges`, `emboss` |
+| Distort | `halftone`, `pixelate`, `chromatic`, `kaleidoscope`, `mirror`, `twirl`, `bulge`, `wave`, `glitch`, `vhs`, `scanlines` |
+
+Each effect's parameters and defaults are declared once in `js/render/effect-catalog.js`; the validator, the inspector and `window.motionAI` all read that table. Unknown ids, unknown params and out-of-range values are rejected.
 ### text
 
 `type: "text"`, plus:
@@ -228,6 +269,8 @@ These are checked by the validator (`js/timeline/validate.js`) at load time:
 6. Every `media` reference exists in `media[]` with a matching `kind`; every library asset reference is one of the twenty-four ids above.
 7. `animateIn`/`animateOut` durations fit inside the clip `duration`.
 8. Library `params` match the declared params of that asset (unknown params are reported, not silently dropped).
+9. An `effects` stack holds at most 8 entries; each `type` is one of the 24 ids in `js/render/effect-catalog.js` and its parameters stay inside the declared ranges.
+10. Curves ascend in x and hold 2–10 points; colour wheels use `x`/`y` −1…1 and `l` −0.5…0.5; HSL bands use `h` ±60 and `s`/`l` ±1.
 
 ## What the player guarantees
 
@@ -254,8 +297,11 @@ These are checked by the validator (`js/timeline/validate.js`) at load time:
 | [`examples/01-promo-16x9.json`](../examples/01-promo-16x9.json) | 10 s 16:9 title promo. Pop-in hero, typewriter subline, slide-up CTA, fade and zoom transitions, scale + opacity keyframes, three SFX. Plays with zero media files. |
 | [`examples/02-reel-9x16.json`](../examples/02-reel-9x16.json) | 8 s 9:16 reel. Glitch beat, whip transition, shape wipe, all four text animations, `x` keyframe jitter, volume ramps on a riser. |
 | [`examples/03-motion-pack.json`](../examples/03-motion-pack.json) | 12 s 16:9 pack reel. The four new text animations, then Push, Glitch Slice, Iris and Light Sweep over eight generated SVG backdrops. Exercises the image clip path too. |
+| [`examples/04-effects-lab.json`](../examples/04-effects-lab.json) | 12 s tour: chroma key, shape masks, blend modes, a cropped/flipped clip, caption type and grade. |
+| [`examples/05-ai-showcase.json`](../examples/05-ai-showcase.json) | 16 s project generated from 35 operations; the operation file is the source. |
+| [`examples/06-grading-lab.json`](../examples/06-grading-lab.json) | 12 s colour suite: three graded backdrops, a keyed subject, glow, kaleidoscope, scanlines, curves, wheels, HSL, transitions and motion presets, generated from [`06-grading-ops.json`](../examples/06-grading-ops.json). |
 
-Both are valid against the schema and are the fixture the player is built against.
+All six are valid against the schema and are the fixtures the player is built against.
 
 ## Versioning
 

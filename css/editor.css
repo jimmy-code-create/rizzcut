@@ -2651,3 +2651,375 @@ body.is-dropping::after {
     display: none;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* phase 4: grading suite, effect stack, scopes, motion presets --------------- */
+/* -------------------------------------------------------------------------- */
+
+.insp-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grade-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 3px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.grade-block__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field--range {
+  gap: 3px;
+}
+
+.range__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.range__value {
+  font: 500 9px/1 var(--mono);
+  color: var(--accent-2);
+  letter-spacing: 0.02em;
+}
+
+input.range {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.look-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0b1626;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+
+.look-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.look-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(61, 139, 255, 0.35);
+}
+
+.look-chip__swatch {
+  flex: none;
+  width: 22px;
+  height: 18px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.look-chip__name {
+  font: 500 9px/1.15 var(--mono);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.curve-tabs {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.curve-tabs .seg__btn {
+  min-width: 34px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0a1626;
+  color: var(--muted);
+  font: 600 9px/1 var(--mono);
+  cursor: pointer;
+}
+
+.curve-tabs .seg__btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.curve-tabs .seg__btn.has-curve::after {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  vertical-align: middle;
+}
+
+.curve {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 240px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(61, 139, 255, 0.05), transparent 40%),
+    #060c17;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.curve__grid line {
+  stroke: rgba(120, 150, 190, 0.16);
+  stroke-width: 0.5;
+}
+
+.curve__diagonal {
+  stroke: rgba(120, 150, 190, 0.32);
+  stroke-dasharray: 2 2;
+}
+
+.curve__path {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.curve__dot {
+  fill: #06101f;
+  stroke: var(--accent-2);
+  stroke-width: 1.4;
+  cursor: grab;
+  vector-effect: non-scaling-stroke;
+}
+
+.curve__dot:hover,
+.curve__dot:focus-visible {
+  fill: var(--accent-2);
+  stroke: #fff;
+}
+
+.wheel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wheel-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.wheel-label {
+  font: 600 8.5px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-align: center;
+}
+
+.wheel-pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 62%),
+    conic-gradient(from 0deg, #ff4b4b, #ffd24d, #6ee7b7, #4dd2ff, #6b7cff, #ff4dd2, #ff4b4b);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.wheel-pad:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wheel-puck {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #060c17;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 6px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.scopes {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.scope {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #070d18;
+}
+
+.scope--square {
+  flex: none;
+  width: 96px;
+}
+
+.fx-add {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.fx-add .inp {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fx-card {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #0a1424;
+  overflow: hidden;
+}
+
+.fx-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  background: #0e1a2c;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.fx-card__index {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 700 8.5px/1 var(--mono);
+}
+
+.fx-card__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 600 10px/1.2 var(--sans);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fx-card__tools {
+  display: flex;
+  gap: 1px;
+  flex: none;
+}
+
+.fx-card__tools .icon-btn--tiny {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.fx-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+}
+
+.motion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.motion-chip {
+  min-height: 26px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0b1626;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+
+.motion-chip:hover {
+  border-color: var(--accent-2);
+  color: var(--text);
+  background: rgba(56, 225, 255, 0.08);
+}
+
+.motion-chip__name {
+  font: 500 9px/1.2 var(--mono);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.bin-thumb--poster {
+  background-size: cover;
+  background-position: center;
+}
+
+@media (max-width: 980px) {
+  .look-grid,
+  .motion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wheel-grid {
+    gap: 8px;
+  }
+
+  .curve {
+    max-height: 200px;
+  }
+
+  .scopes {
+    flex-direction: column;
+  }
+
+  .scope--square {
+    width: 100%;
+    height: 120px;
+  }
+}

@@ -12,7 +12,9 @@
 
 import { drawTextClip } from './text.js';
 import { paintTransition } from './transitions.js';
-import { applyChromaKey, gradeFilter, paintGradeOverlays, paintMask } from './effects.js';
+import { applyChromaKey, paintGradeOverlays, paintMask } from './effects.js';
+import { gradeFilter, hasLook } from './grade.js';
+import { createLookPipeline } from './gl-effects.js';
 import { clipSpeedAt, clipsAt, sampleClipProps, sourceTimeAt, transitionAt } from '../timeline/model.js';
 
 function fitRect(sourceWidth, sourceHeight, targetWidth, targetHeight, fit = 'cover') {
@@ -83,6 +85,7 @@ export function createRenderer(canvas, model, options = {}) {
   const content = makeCanvas(width, height);
   const graded = makeCanvas(width, height);
   const keyScratch = makeCanvas(2, 2);
+  const look = createLookPipeline({ width, height });
 
   function resolvedSrc(item) {
     try {
@@ -222,19 +225,29 @@ export function createRenderer(canvas, model, options = {}) {
     return content;
   }
 
-  /** Key, then grade, then mask: the order a colourist would work in. */
-  function applyLook(source, clip) {
+  /**
+   * Key, then effects, then grade, then mask: the order a colourist would work
+   * in. Effects and grade run on the GPU in one pipeline; when WebGL is missing
+   * the grade falls back to CSS filters and the effect stack is skipped rather
+   * than silently drawing a wrong frame.
+   */
+  function applyLook(source, clip, time, playing) {
     let result = source;
     if (clip.key) applyChromaKey(result, keyScratch, clip.key, width, height);
 
-    if (clip.grade) {
-      const gctx = graded.getContext('2d');
-      resetContext(gctx, width, height);
-      gctx.filter = gradeFilter(clip.grade);
-      gctx.drawImage(result, 0, 0);
-      gctx.filter = 'none';
-      paintGradeOverlays(gctx, clip.grade, width, height);
-      result = graded;
+    if (hasLook(clip)) {
+      const rendered = look.available ? look.apply(result, clip, { time, playing }) : null;
+      if (rendered) {
+        result = rendered;
+      } else if (clip.grade) {
+        const gctx = graded.getContext('2d');
+        resetContext(gctx, width, height);
+        gctx.filter = gradeFilter(clip.grade);
+        gctx.drawImage(result, 0, 0);
+        gctx.filter = 'none';
+        paintGradeOverlays(gctx, clip.grade, width, height);
+        result = graded;
+      }
     }
 
     if (clip.mask) paintMask(result, clip.mask, width, height);
@@ -246,7 +259,7 @@ export function createRenderer(canvas, model, options = {}) {
     if (props.opacity <= 0.002) return;
 
     const source = drawContent(clip, t, playing);
-    const looked = applyLook(source, clip);
+    const looked = applyLook(source, clip, t, playing);
 
     target.save();
     // Text handles its own opacity inside drawTextClip, including the
@@ -302,7 +315,8 @@ export function createRenderer(canvas, model, options = {}) {
   function dispose() {
     invalidateMedia();
     elements.clear();
+    look.dispose();
   }
 
-  return { renderAt, dispose, invalidateMedia, width, height, canvas, model };
+  return { renderAt, dispose, invalidateMedia, width, height, canvas, model, lookAvailable: look.available };
 }

@@ -9,6 +9,8 @@
  * Node (tools/selftest.mjs uses it).
  */
 
+import { checkEffect, EFFECT_TYPES, MAX_EFFECTS } from '../render/effect-catalog.js';
+
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -26,7 +28,16 @@ export const BLEND_VALUES = [
 ];
 export const MASK_SHAPES = ['rect', 'ellipse', 'triangle', 'polygon'];
 export const FLIP_VALUES = ['none', 'horizontal', 'vertical', 'both'];
-export const GRADE_KEYS = ['brightness', 'contrast', 'saturation', 'temperature', 'hue', 'vignette', 'blur', 'grain'];
+export const GRADE_KEYS = [
+  'exposure', 'brightness', 'contrast', 'saturation', 'vibrance',
+  'temperature', 'tint', 'hue',
+  'highlights', 'shadows', 'whites', 'blacks', 'fade',
+  'vignette', 'blur', 'grain', 'clarity',
+];
+export const CURVE_CHANNELS = ['master', 'r', 'g', 'b'];
+export const WHEEL_BANDS = ['shadows', 'midtones', 'highlights'];
+export const HSL_BAND_KEYS = ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas'];
+export const EFFECT_VALUES = EFFECT_TYPES;
 
 export const FPS_VALUES = [24, 25, 30, 50, 60];
 export const EASE_VALUES = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'step'];
@@ -454,7 +465,7 @@ function checkKeyframes(keyframes, path, clipDuration, fail, warn) {
 /* tracks, library refs, params                                               */
 /* -------------------------------------------------------------------------- */
 
-const VISUAL_EFFECT_KEYS = ['crop', 'flip', 'grade', 'mask', 'key', 'blend'];
+const VISUAL_EFFECT_KEYS = ['crop', 'flip', 'grade', 'mask', 'key', 'blend', 'curves', 'wheels', 'hsl', 'effects'];
 
 function checkVisualEffects(clip, path, fail) {
   if (clip.crop !== undefined) {
@@ -496,8 +507,11 @@ function checkVisualEffects(clip, path, fail) {
         if (!GRADE_KEYS.includes(key)) fail(`${path}.grade.${key}`, `unknown grade property (allowed: ${GRADE_KEYS.join(', ')})`);
       }
       const ranges = {
-        brightness: [-1, 1], contrast: [-1, 1], saturation: [-1, 1],
-        temperature: [-1, 1], hue: [-180, 180], vignette: [0, 1], blur: [0, 40], grain: [0, 1],
+        exposure: [-2, 2], brightness: [-1, 1], contrast: [-1, 1],
+        saturation: [-1, 1], vibrance: [-1, 1],
+        temperature: [-1, 1], tint: [-1, 1], hue: [-180, 180],
+        highlights: [-1, 1], shadows: [-1, 1], whites: [-1, 1], blacks: [-1, 1],
+        fade: [0, 1], vignette: [0, 1], blur: [0, 40], grain: [0, 1], clarity: [0, 2],
       };
       for (const [key, [min, max]] of Object.entries(ranges)) {
         if (g[key] === undefined) continue;
@@ -558,6 +572,104 @@ function checkVisualEffects(clip, path, fail) {
           fail(`${path}.key.${key}`, `must be between 0 and ${max}`);
         }
       }
+    }
+  }
+
+  if (clip.effects !== undefined) checkEffects(clip.effects, `${path}.effects`, fail);
+  if (clip.curves !== undefined) checkCurves(clip.curves, `${path}.curves`, fail);
+  if (clip.wheels !== undefined) checkWheels(clip.wheels, `${path}.wheels`, fail);
+  if (clip.hsl !== undefined) checkHsl(clip.hsl, `${path}.hsl`, fail);
+}
+
+function checkEffects(list, path, fail) {
+  if (!Array.isArray(list)) return fail(path, 'must be an array');
+  if (list.length > MAX_EFFECTS) fail(path, `allows at most ${MAX_EFFECTS} effects`);
+  list.forEach((effect, index) => {
+    for (const problem of checkEffect(effect)) {
+      fail(`${path}[${index}]${problem.path}`, problem.message);
+    }
+  });
+}
+
+function checkCurves(curves, path, fail) {
+  if (!isObject(curves)) return fail(path, 'must be an object');
+  const channels = Object.keys(curves);
+  if (!channels.length) return fail(path, 'must define at least one channel');
+  for (const channel of channels) {
+    if (!CURVE_CHANNELS.includes(channel)) {
+      fail(`${path}.${channel}`, `unknown curve channel (allowed: ${CURVE_CHANNELS.join(', ')})`);
+      continue;
+    }
+    const points = curves[channel];
+    const p = `${path}.${channel}`;
+    if (!Array.isArray(points) || points.length < 2 || points.length > 10) {
+      fail(p, 'must be an array of 2 to 10 [x, y] points');
+      continue;
+    }
+    let previous = -1;
+    points.forEach((point, index) => {
+      if (!Array.isArray(point) || point.length !== 2 || !point.every(isNumber)) {
+        return fail(`${p}[${index}]`, 'must be an [x, y] pair of numbers');
+      }
+      if (point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1) {
+        fail(`${p}[${index}]`, 'x and y must be between 0 and 1');
+      }
+      if (point[0] <= previous) fail(`${p}[${index}].x`, 'x must increase from one point to the next');
+      previous = point[0];
+    });
+  }
+}
+
+function checkWheels(wheels, path, fail) {
+  if (!isObject(wheels)) return fail(path, 'must be an object');
+  for (const band of Object.keys(wheels)) {
+    if (!WHEEL_BANDS.includes(band)) {
+      fail(`${path}.${band}`, `unknown colour wheel (allowed: ${WHEEL_BANDS.join(', ')})`);
+      continue;
+    }
+    const wheel = wheels[band];
+    const p = `${path}.${band}`;
+    if (!isObject(wheel)) {
+      fail(p, 'must be an object with x, y and l');
+      continue;
+    }
+    for (const key of Object.keys(wheel)) {
+      if (!['x', 'y', 'l'].includes(key)) fail(`${p}.${key}`, 'unknown property');
+    }
+    for (const key of ['x', 'y', 'l']) {
+      if (wheel[key] !== undefined && !isNumber(wheel[key])) fail(`${p}.${key}`, 'must be a number');
+    }
+    for (const key of ['x', 'y']) {
+      if (wheel[key] === undefined) fail(`${p}.${key}`, 'is required');
+      else if (wheel[key] < -1 || wheel[key] > 1) fail(`${p}.${key}`, 'must be between -1 and 1');
+    }
+    if (wheel.l !== undefined && (wheel.l < -0.5 || wheel.l > 0.5)) {
+      fail(`${p}.l`, 'must be between -0.5 and 0.5');
+    }
+  }
+}
+
+function checkHsl(hsl, path, fail) {
+  if (!isObject(hsl)) return fail(path, 'must be an object keyed by colour band');
+  for (const band of Object.keys(hsl)) {
+    if (!HSL_BAND_KEYS.includes(band)) {
+      fail(`${path}.${band}`, `unknown colour band (allowed: ${HSL_BAND_KEYS.join(', ')})`);
+      continue;
+    }
+    const bandValue = hsl[band];
+    const p = `${path}.${band}`;
+    if (!isObject(bandValue)) {
+      fail(p, 'must be an object with h, s and l');
+      continue;
+    }
+    for (const key of Object.keys(bandValue)) {
+      if (!['h', 's', 'l'].includes(key)) fail(`${p}.${key}`, 'unknown property');
+    }
+    const ranges = { h: [-60, 60], s: [-1, 1], l: [-1, 1] };
+    for (const [key, [min, max]] of Object.entries(ranges)) {
+      if (bandValue[key] === undefined) continue;
+      if (!isNumber(bandValue[key])) fail(`${p}.${key}`, 'must be a number');
+      else if (bandValue[key] < min || bandValue[key] > max) fail(`${p}.${key}`, `must be between ${min} and ${max}`);
     }
   }
 }

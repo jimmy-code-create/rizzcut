@@ -4,8 +4,13 @@
  * as a valid timeline or is rejected with the validator's reason.
  */
 
-import { CANVAS_SIZES, FONT_VALUES, WEIGHT_VALUES } from '../timeline/validate.js';
+import {
+  CANVAS_SIZES, CURVE_CHANNELS, FONT_VALUES, HSL_BAND_KEYS, WHEEL_BANDS, WEIGHT_VALUES,
+} from '../timeline/validate.js';
 import { sampleClipProps } from '../timeline/model.js';
+import { EFFECTS, EFFECT_BY_ID, EFFECT_GROUPS, MAX_EFFECTS, effectDefaults } from '../render/effect-catalog.js';
+import { LOOKS, activeLook, lookPatch, lookSwatch } from '../render/looks.js';
+import { MOTION_PRESETS, applyMotion } from '../render/motion.js';
 import { icon } from './icons.js';
 
 const el = (tag, className, text) => {
@@ -32,14 +37,6 @@ const STYLE_PRESETS = [
   { name: 'Signal', style: { font: 'sans', weight: 800, lineHeight: 1, color: '#4D9DFF' } },
 ];
 
-const GRADE_PRESETS = [
-  { name: 'None', grade: null },
-  { name: 'Punch', grade: { contrast: 0.14, saturation: 0.2 } },
-  { name: 'Noir', grade: { saturation: -1, contrast: 0.24 } },
-  { name: 'Warm film', grade: { temperature: 0.3, contrast: 0.08, grain: 0.2, vignette: 0.22 } },
-  { name: 'Teal & orange', grade: { temperature: 0.16, contrast: 0.16, saturation: 0.1, hue: 6 } },
-  { name: 'Faded', grade: { contrast: -0.14, saturation: -0.28, brightness: 0.06, vignette: 0.32 } },
-];
 
 const MASK_PRESETS = [
   { name: 'Left half', mask: { shape: 'rect', x: 0, y: 0, w: 0.5, h: 1, feather: 0.01 } },
@@ -74,6 +71,14 @@ const KEYFRAME_LABELS = {
 // Which keyframe property the panel is focused on. Kept outside the build so the
 // choice survives the rebuild that every edit triggers.
 let keyframeProp = 'scale';
+let curveChannel = 'master';
+let hslBand = 'reds';
+
+const WHEEL_LABELS = { shadows: 'Shadows', midtones: 'Midtones', highlights: 'Highlights' };
+const BAND_LABELS = {
+  reds: 'Reds', yellows: 'Yellows', greens: 'Greens',
+  cyans: 'Cyans', blues: 'Blues', magentas: 'Magentas',
+};
 
 // Replacing the panel removes focused fields, and browsers may fire `change`
 // after removal. Every field remembers which inspector build it belongs to, so
@@ -198,6 +203,301 @@ function actionButton(label, iconName, onClick, tone) {
   return button;
 }
 
+/** A slider with a live readout. Commits on release, so dragging is one undo step. */
+function rangeField(label, value, { min, max, step = 0.01, format }, onCommit) {
+  const build = inspectorBuild;
+  const row = el('div', 'field field--range');
+  const head = el('div', 'range__head');
+  const shown = (next) => (format ? format(next) : String(Math.round(next * 100) / 100));
+  const readout = el('span', 'range__value', shown(value));
+  head.append(el('span', 'field__label', label), readout);
+  const input = el('input', 'range');
+  input.type = 'range';
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(step);
+  input.value = String(value);
+  input.setAttribute('aria-label', label);
+  input.addEventListener('input', () => {
+    readout.textContent = shown(Number(input.value));
+  });
+  input.addEventListener('change', () => {
+    if (build !== inspectorBuild) return;
+    onCommit(Number(input.value));
+  });
+  row.append(head, input);
+  return row;
+}
+
+/* -------------------------------------------------------------------------- */
+/* colour widgets                                                             */
+/* -------------------------------------------------------------------------- */
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs) => {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  return node;
+};
+
+/**
+ * A draggable tone curve. Points are [x, y] in 0..1; the SVG is square so the
+ * handles stay circular. Drag redraws locally and commits once, so a drag is a
+ * single undo step and the inspector is not rebuilt mid-gesture.
+ */
+function curveEditor(points, onCommit) {
+  const build = inspectorBuild;
+  let list = points.map(([x, y]) => [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]);
+  list.sort((a, b) => a[0] - b[0]);
+
+  const svg = svgEl('svg', { viewBox: '0 0 100 100', class: 'curve', role: 'img', 'aria-label': 'Tone curve editor' });
+  const grid = svgEl('g', { class: 'curve__grid' });
+  for (let i = 1; i < 4; i += 1) {
+    grid.append(svgEl('line', { x1: 0, y1: i * 25, x2: 100, y2: i * 25 }));
+    grid.append(svgEl('line', { x1: i * 25, y1: 0, x2: i * 25, y2: 100 }));
+  }
+  grid.append(svgEl('line', { x1: 0, y1: 100, x2: 100, y2: 0, class: 'curve__diagonal' }));
+  const path = svgEl('path', { class: 'curve__path' });
+  const dots = svgEl('g', { class: 'curve__dots' });
+  svg.append(grid, path, dots);
+
+  function paint() {
+    path.setAttribute('d', list.map(([x, y], index) => `${index ? 'L' : 'M'}${(x * 100).toFixed(2)} ${(100 - y * 100).toFixed(2)}`).join(' '));
+    dots.replaceChildren();
+    list.forEach(([x, y], index) => {
+      const dot = svgEl('circle', {
+        cx: (x * 100).toFixed(2), cy: (100 - y * 100).toFixed(2), r: 2.4, class: 'curve__dot', tabindex: 0,
+      });
+      dot.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        drag = index;
+        svg.setPointerCapture?.(event.pointerId);
+      });
+      dot.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (list.length <= 2) return;
+        list.splice(index, 1);
+        paint();
+        if (build === inspectorBuild) onCommit(list.map((point) => [...point]));
+      });
+      dots.append(dot);
+    });
+  }
+
+  let drag = null;
+  let moved = false;
+  svg.addEventListener('pointermove', (event) => {
+    if (drag === null) return;
+    const rect = svg.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const y = Math.min(1, Math.max(0, 1 - (event.clientY - rect.top) / rect.height));
+    const minX = drag === 0 ? 0 : list[drag - 1][0] + 0.004;
+    const maxX = drag === list.length - 1 ? 1 : list[drag + 1][0] - 0.004;
+    list[drag] = [Math.min(maxX, Math.max(minX, x)), y];
+    moved = true;
+    paint();
+  });
+  const endDrag = (event) => {
+    if (drag === null) return;
+    drag = null;
+    svg.releasePointerCapture?.(event.pointerId);
+    if (!moved) return;
+    moved = false;
+    if (build !== inspectorBuild) return;
+    onCommit(list.map(([x, y]) => [Number(x.toFixed(4)), Number(y.toFixed(4))]));
+  };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('pointerdown', (event) => {
+    if (drag !== null) return;
+    if (event.target.closest?.('.curve__dot')) return;
+    if (list.length >= 10) return;
+    const rect = svg.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const y = Math.min(1, Math.max(0, 1 - (event.clientY - rect.top) / rect.height));
+    list.push([x, y]);
+    list.sort((a, b) => a[0] - b[0]);
+    paint();
+    if (build === inspectorBuild) onCommit(list.map((point) => [...point]));
+  });
+
+  paint();
+  return svg;
+}
+
+/** A lift/gamma/gain puck: drag inside the wheel, luma slider underneath. */
+function wheelPad(label, wheel, onCommit) {
+  const build = inspectorBuild;
+  const value = { x: wheel?.x ?? 0, y: wheel?.y ?? 0, l: wheel?.l ?? 0 };
+  const cell = el('div', 'wheel-cell');
+  const pad = el('div', 'wheel-pad');
+  pad.setAttribute('role', 'slider');
+  pad.setAttribute('aria-label', `${label} colour wheel`);
+  pad.tabIndex = 0;
+  const puck = el('span', 'wheel-puck');
+  pad.append(puck);
+  const place = () => {
+    puck.style.left = `${50 + value.x * 45}%`;
+    puck.style.top = `${50 - value.y * 45}%`;
+    pad.setAttribute('aria-valuetext', `${LABEL_DIRECTION(value)}`);
+  };
+  const commit = () => {
+    if (build === inspectorBuild) onCommit({ ...value });
+  };
+  const move = (event) => {
+    const rect = pad.getBoundingClientRect();
+    let dx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    let dy = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+    const length = Math.hypot(dx, dy);
+    if (length > 1) {
+      dx /= length;
+      dy /= length;
+    }
+    value.x = Number(dx.toFixed(3));
+    value.y = Number(dy.toFixed(3));
+    place();
+  };
+  let dragging = false;
+  pad.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    dragging = true;
+    pad.setPointerCapture?.(event.pointerId);
+    move(event);
+  });
+  pad.addEventListener('pointermove', (event) => {
+    if (dragging) move(event);
+  });
+  const stop = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    pad.releasePointerCapture?.(event.pointerId);
+    commit();
+  };
+  pad.addEventListener('pointerup', stop);
+  pad.addEventListener('pointercancel', stop);
+  pad.addEventListener('dblclick', () => {
+    value.x = 0;
+    value.y = 0;
+    place();
+    commit();
+  });
+  pad.addEventListener('keydown', (event) => {
+    const step = event.shiftKey ? 0.1 : 0.02;
+    if (event.key === 'ArrowLeft') value.x -= step;
+    else if (event.key === 'ArrowRight') value.x += step;
+    else if (event.key === 'ArrowUp') value.y += step;
+    else if (event.key === 'ArrowDown') value.y -= step;
+    else return;
+    event.preventDefault();
+    value.x = Math.max(-1, Math.min(1, value.x));
+    value.y = Math.max(-1, Math.min(1, value.y));
+    place();
+    commit();
+  });
+  place();
+  cell.append(el('span', 'wheel-label', label), pad);
+  cell.append(rangeField('Luma', value.l, {
+    min: -0.5, max: 0.5, step: 0.01, format: (v) => v.toFixed(2),
+  }, (l) => {
+    value.l = l;
+    commit();
+  }));
+  return cell;
+}
+
+function LABEL_DIRECTION(value) {
+  const angle = Math.atan2(value.y, value.x);
+  const hue = ((angle / (Math.PI * 2)) * 360 + 360) % 360;
+  const strength = Math.round(Math.min(1, Math.hypot(value.x, value.y)) * 100);
+  return `${Math.round(hue)}° · ${strength}%`;
+}
+
+/** Histogram plus vectorscope, sampled from the program monitor. */
+function drawScopes(histCanvas, vecCanvas, frame) {
+  const sample = document.createElement('canvas');
+  sample.width = 192;
+  sample.height = 108;
+  const sctx = sample.getContext('2d', { willReadFrequently: true });
+  sctx.drawImage(frame, 0, 0, sample.width, sample.height);
+  let data;
+  try {
+    data = sctx.getImageData(0, 0, sample.width, sample.height).data;
+  } catch {
+    return;
+  }
+
+  const hctx = histCanvas.getContext('2d');
+  const { width, height } = histCanvas;
+  hctx.clearRect(0, 0, width, height);
+  hctx.fillStyle = '#070d18';
+  hctx.fillRect(0, 0, width, height);
+  const bins = 64;
+  const channels = [new Float32Array(bins), new Float32Array(bins), new Float32Array(bins)];
+  for (let i = 0; i < data.length; i += 4) {
+    channels[0][Math.min(bins - 1, data[i] >> 2)] += 1;
+    channels[1][Math.min(bins - 1, data[i + 1] >> 2)] += 1;
+    channels[2][Math.min(bins - 1, data[i + 2] >> 2)] += 1;
+  }
+  let max = 1;
+  for (const list of channels) for (const count of list) max = Math.max(max, count);
+  hctx.globalCompositeOperation = 'lighter';
+  const colors = ['rgba(255,84,84,0.8)', 'rgba(90,255,150,0.7)', 'rgba(90,150,255,0.8)'];
+  channels.forEach((list, channel) => {
+    hctx.fillStyle = colors[channel];
+    list.forEach((count, index) => {
+      const bar = (count / max) * (height - 6);
+      hctx.fillRect((index / bins) * width, height - bar, Math.ceil(width / bins), bar);
+    });
+  });
+  hctx.globalCompositeOperation = 'source-over';
+  hctx.strokeStyle = 'rgba(120,150,190,0.25)';
+  hctx.beginPath();
+  for (let i = 1; i < 4; i += 1) {
+    hctx.moveTo((i * width) / 4, 0);
+    hctx.lineTo((i * width) / 4, height);
+  }
+  hctx.stroke();
+
+  const vctx = vecCanvas.getContext('2d');
+  const size = vecCanvas.width;
+  vctx.clearRect(0, 0, size, size);
+  vctx.fillStyle = '#070d18';
+  vctx.fillRect(0, 0, size, size);
+  vctx.strokeStyle = 'rgba(120,150,190,0.3)';
+  vctx.beginPath();
+  vctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+  vctx.moveTo(size / 2, 4);
+  vctx.lineTo(size / 2, size - 4);
+  vctx.moveTo(4, size / 2);
+  vctx.lineTo(size - 4, size / 2);
+  vctx.stroke();
+  const scale = (size / 2 - 7) * 1.5;
+  for (let i = 0; i < data.length; i += 12) {
+    const r = data[i] / 255;
+    const g = data[i + 1] / 255;
+    const b = data[i + 2] / 255;
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    const u = (b - y) * 0.565;
+    const v = (r - y) * 0.713;
+    const x = size / 2 + u * scale;
+    const py = size / 2 - v * scale;
+    if (x < 2 || x > size - 2 || py < 2 || py > size - 2) continue;
+    vctx.fillStyle = `rgba(190,225,255,${(0.08 + y * 0.22).toFixed(3)})`;
+    vctx.fillRect(x, py, 1.2, 1.2);
+  }
+}
+
+function formatSigned(value, digits = 2) {
+  const rounded = Number(value.toFixed(digits));
+  return `${rounded > 0 ? '+' : ''}${rounded}`;
+}
+
+function formatPercent(value) {
+  return `${Math.round(value * 100)}%`;
+}
+
 /* -------------------------------------------------------------------------- */
 /* inspector                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -210,6 +510,7 @@ export function createInspector({
   library,
   doc,
   getTime,
+  getFrame,
   onStatus,
   onSave,
   onNewProject,
@@ -602,11 +903,17 @@ export function createInspector({
 
     if (clip.type !== 'audio') {
       renderMotion();
+      renderMotionGraphics();
       renderCrop();
       renderColour();
+      renderEffects();
       renderMask();
       renderKey();
       renderKeyframes();
+      renderCurves();
+      renderWheels();
+      renderHsl();
+      renderScopes();
     }
     if (clip.type === 'audio' && !clip.sound) renderAudio();
   }
@@ -727,49 +1034,332 @@ export function createInspector({
     root.append(wrap.wrap);
   }
 
+  const GRADE_GROUPS = [
+    ['Light', [
+      ['exposure', 'Exposure', -2, 2, 0.01, (v) => formatSigned(v)],
+      ['brightness', 'Brightness', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['contrast', 'Contrast', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['highlights', 'Highlights', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['shadows', 'Shadows', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['whites', 'Whites', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['blacks', 'Blacks', -1, 1, 0.01, (v) => formatSigned(v)],
+    ]],
+    ['Colour', [
+      ['saturation', 'Saturation', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['vibrance', 'Vibrance', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['temperature', 'Temperature', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['tint', 'Tint', -1, 1, 0.01, (v) => formatSigned(v)],
+      ['hue', 'Hue', -180, 180, 1, (v) => `${Math.round(v)}°`],
+    ]],
+    ['Detail', [
+      ['clarity', 'Clarity', 0, 2, 0.01, (v) => formatPercent(v / 2)],
+      ['blur', 'Blur', 0, 40, 0.5, (v) => `${Math.round(v)} px`],
+    ]],
+    ['Finish', [
+      ['vignette', 'Vignette', 0, 1, 0.01, formatPercent],
+      ['grain', 'Grain', 0, 1, 0.01, formatPercent],
+      ['fade', 'Fade', 0, 1, 0.01, formatPercent],
+    ]],
+  ];
+
+  function patchGrade(key, value, message) {
+    report(doc.updateClip(clip.id, { grade: { ...(clip.grade ?? {}), [key]: value } }), message);
+  }
+
   function renderColour() {
     const grade = clip.grade ?? {};
-    const wrap = section('Colour', clip.grade ? 'graded' : 'none');
+    const hasAny = Boolean(clip.grade || clip.curves || clip.wheels || clip.hsl || clip.effects?.length);
+    const active = activeLook(clip) ?? (hasAny ? null : LOOKS[0]);
+    const wrap = section('Colour & filters', active ? active.name : clip.grade ? 'custom' : 'none');
 
-    const chips = el('div', 'preset-chips');
-    for (const preset of GRADE_PRESETS) {
-      const chip = el('button', 'preset-chip preset-chip--text');
+    const chips = el('div', 'look-grid');
+    for (const look of LOOKS) {
+      const chip = el('button', `look-chip${active?.id === look.id ? ' is-active' : ''}`);
       chip.type = 'button';
-      chip.append(el('span', 'preset-chip__name', preset.name));
-      const active = preset.grade
-        ? JSON.stringify(preset.grade) === JSON.stringify(clip.grade)
-        : !clip.grade;
-      if (active) chip.classList.add('is-active');
+      chip.title = look.id === 'original'
+        ? 'Remove the look, curves, wheels and HSL bands from this clip'
+        : `${look.name} · ${look.group}`;
+      const swatch = el('span', 'look-chip__swatch');
+      swatch.style.background = look.id === 'original'
+        ? 'linear-gradient(135deg, #26303d, #5c6b7d)'
+        : lookSwatch(look);
+      chip.append(swatch, el('span', 'look-chip__name', look.name));
       chip.addEventListener('click', () => {
-        report(doc.updateClip(clip.id, { grade: preset.grade ?? undefined }), `${preset.name} look applied`);
+        const patch = look.id === 'original'
+          ? { grade: undefined, curves: undefined, wheels: undefined, hsl: undefined, effects: undefined }
+          : lookPatch(look.id);
+        report(doc.updateClip(clip.id, patch), look.id === 'original' ? 'Colour reset' : `${look.name} look applied`);
       });
       chips.append(chip);
     }
-    wrap.body.append(field('Look', chips));
+    wrap.body.append(field('Looks', chips, 'A look writes real grade values, curves, wheels and — where it needs them — effects. Nothing is hidden.'));
 
-    if (clip.grade) {
-      const settings = [
-        ['brightness', 'Brightness', -1, 1],
-        ['contrast', 'Contrast', -1, 1],
-        ['saturation', 'Saturation', -1, 1],
-        ['temperature', 'Temperature', -1, 1],
-        ['hue', 'Hue', -180, 180],
-        ['vignette', 'Vignette', 0, 1],
-        ['grain', 'Grain', 0, 1],
-      ];
-      const grid = el('div', 'insp-grid');
-      for (const [key, label, min, max] of settings) {
-        grid.append(field(label, numberInput(grade[key] ?? 0, { min, max, step: key === 'hue' ? 1 : 0.01 }, (value) => {
-          report(doc.updateClip(clip.id, { grade: { ...grade, [key]: value } }), `${label} ${value}`);
-        })));
+    for (const [groupName, settings] of GRADE_GROUPS) {
+      const block = el('div', 'grade-block');
+      const head = el('div', 'grade-block__head');
+      head.append(el('span', 'eyebrow', groupName));
+      block.append(head);
+      const grid = el('div', 'insp-grid insp-grid--2');
+      for (const [key, label, min, max, step, format] of settings) {
+        grid.append(rangeField(label, grade[key] ?? 0, { min, max, step, format }, (value) => {
+          patchGrade(key, value, `${label} ${format(value)}`);
+        }));
       }
-      wrap.body.append(grid);
-      wrap.body.append(actionButton('Reset colour', 'reset', () => {
-        report(doc.updateClip(clip.id, { grade: undefined }), 'Colour reset');
+      block.append(grid);
+      wrap.body.append(block);
+    }
+
+    wrap.body.append(el('p', 'insp-note', 'The whole grade is baked into a 33³ LUT and applied on the GPU, so the preview and the export use exactly the same maths.'));
+    wrap.body.append(actionButton('Reset colour', 'reset', () => {
+      report(doc.updateClip(clip.id, {
+        grade: undefined, curves: undefined, wheels: undefined, hsl: undefined,
+      }), 'Colour reset');
+    }));
+    root.append(wrap.wrap);
+  }
+
+  function renderCurves() {
+    const curves = clip.curves ?? {};
+    const wrap = section('Tone curves', curves[curveChannel] ? `${curveChannel.toUpperCase()} curve` : 'flat');
+    const tabs = el('div', 'curve-tabs');
+    for (const channel of CURVE_CHANNELS) {
+      const button = el('button', 'seg__btn', channel === 'master' ? 'RGB' : channel.toUpperCase());
+      button.type = 'button';
+      if (channel === curveChannel) button.classList.add('is-active');
+      if (curves[channel]) button.classList.add('has-curve');
+      button.addEventListener('click', () => {
+        curveChannel = channel;
+        renderInspectorNow();
+      });
+      tabs.append(button);
+    }
+    wrap.body.append(field('Channel', tabs));
+
+    const points = curves[curveChannel] ?? [[0, 0], [1, 1]];
+    wrap.body.append(curveEditor(points, (next) => {
+      report(doc.updateClip(clip.id, { curves: { ...curves, [curveChannel]: next } }), `${curveChannel.toUpperCase()} curve updated`);
+    }));
+    wrap.body.append(el('p', 'insp-note', 'Drag a point to bend the curve, click the graph to add one, double-click a point to remove it.'));
+
+    const row = el('div', 'btn-row');
+    row.append(actionButton('Reset channel', 'reset', () => {
+      const next = { ...curves };
+      delete next[curveChannel];
+      report(doc.updateClip(clip.id, { curves: Object.keys(next).length ? next : undefined }), `${curveChannel.toUpperCase()} curve reset`);
+    }));
+    row.append(actionButton('Reset all', 'trash', () => {
+      report(doc.updateClip(clip.id, { curves: undefined }), 'Curves reset');
+    }));
+    wrap.body.append(row);
+    root.append(wrap.wrap);
+  }
+
+  function renderWheels() {
+    const wheels = clip.wheels ?? {};
+    const wrap = section('Colour wheels', clip.wheels ? 'lift · gamma · gain' : 'neutral');
+    const grid = el('div', 'wheel-grid');
+    for (const band of WHEEL_BANDS) {
+      grid.append(wheelPad(WHEEL_LABELS[band], wheels[band], (next) => {
+        report(doc.updateClip(clip.id, { wheels: { ...wheels, [band]: next } }), `${WHEEL_LABELS[band]} wheel set`);
       }));
-    } else {
-      wrap.body.append(actionButton('Enable colour grading', 'sliders', () => {
-        report(doc.updateClip(clip.id, { grade: { contrast: 0.1, saturation: 0.12 } }), 'Colour grading on');
+    }
+    wrap.body.append(grid);
+    wrap.body.append(el('p', 'insp-note', 'Push the puck towards a hue to tint that tonal range. Luma lifts or lowers the range without changing its hue.'));
+    root.append(wrap.wrap);
+  }
+
+  function renderHsl() {
+    const hsl = clip.hsl ?? {};
+    const band = hsl[hslBand] ?? { h: 0, s: 0, l: 0 };
+    const wrap = section('HSL bands', clip.hsl ? `${Object.keys(hsl).length} band${Object.keys(hsl).length === 1 ? '' : 's'}` : 'neutral');
+    wrap.body.append(field('Band', selectInput(hslBand, HSL_BAND_KEYS.map((key) => ({
+      value: key,
+      label: BAND_LABELS[key],
+    })), (next) => {
+      hslBand = next;
+      renderInspectorNow();
+    })));
+
+    const patchBand = (key, value, message) => {
+      report(doc.updateClip(clip.id, {
+        hsl: { ...hsl, [hslBand]: { h: 0, s: 0, l: 0, ...band, [key]: value } },
+      }), message);
+    };
+    wrap.body.append(rangeField('Hue shift', band.h ?? 0, {
+      min: -60, max: 60, step: 1, format: (v) => `${Math.round(v)}°`,
+    }, (v) => patchBand('h', v, `${BAND_LABELS[hslBand]} hue shifted`)));
+    wrap.body.append(rangeField('Saturation', band.s ?? 0, {
+      min: -1, max: 1, step: 0.01, format: (v) => formatSigned(v),
+    }, (v) => patchBand('s', v, `${BAND_LABELS[hslBand]} saturation`)));
+    wrap.body.append(rangeField('Lightness', band.l ?? 0, {
+      min: -1, max: 1, step: 0.01, format: (v) => formatSigned(v),
+    }, (v) => patchBand('l', v, `${BAND_LABELS[hslBand]} lightness`)));
+
+    const row = el('div', 'btn-row');
+    row.append(actionButton('Reset band', 'reset', () => {
+      const next = { ...hsl };
+      delete next[hslBand];
+      report(doc.updateClip(clip.id, { hsl: Object.keys(next).length ? next : undefined }), `${BAND_LABELS[hslBand]} band reset`);
+    }));
+    row.append(actionButton('Reset all', 'trash', () => {
+      report(doc.updateClip(clip.id, { hsl: undefined }), 'HSL bands reset');
+    }));
+    wrap.body.append(row);
+    root.append(wrap.wrap);
+  }
+
+  function renderScopes() {
+    const wrap = section('Scopes', 'histogram · vectorscope');
+    const row = el('div', 'scopes');
+    const histCanvas = el('canvas', 'scope');
+    histCanvas.width = 256;
+    histCanvas.height = 96;
+    histCanvas.setAttribute('aria-label', 'RGB histogram');
+    const vecCanvas = el('canvas', 'scope scope--square');
+    vecCanvas.width = 96;
+    vecCanvas.height = 96;
+    vecCanvas.setAttribute('aria-label', 'Vectorscope');
+    row.append(histCanvas, vecCanvas);
+    const note = el('p', 'insp-note', '');
+    const draw = () => {
+      const frame = getFrame?.();
+      if (!frame) {
+        note.textContent = 'The program monitor is not ready yet.';
+        return;
+      }
+      drawScopes(histCanvas, vecCanvas, frame);
+      note.textContent = `Sampled the program monitor at ${(getTime() / 1000).toFixed(2)}s — after the look.`;
+    };
+    draw();
+    wrap.body.append(row, note);
+    wrap.body.append(actionButton('Refresh scopes', 'reset', draw));
+    root.append(wrap.wrap);
+  }
+
+  function renderEffects() {
+    const effects = clip.effects ?? [];
+    const wrap = section('Effects', effects.length ? `${effects.length} / ${MAX_EFFECTS}` : 'none');
+
+    const addRow = el('div', 'fx-add');
+    const select = el('select', 'inp inp--select');
+    select.setAttribute('aria-label', 'Effect to add');
+    for (const groupName of EFFECT_GROUPS) {
+      const group = document.createElement('optgroup');
+      group.label = groupName;
+      for (const spec of EFFECTS.filter((effect) => effect.group === groupName)) {
+        const option = el('option', null, spec.name);
+        option.value = spec.id;
+        group.append(option);
+      }
+      select.append(group);
+    }
+    addRow.append(select, actionButton('Add', 'plus', () => {
+      if (effects.length >= MAX_EFFECTS) {
+        onStatus?.({ tone: 'warn', message: `The stack holds ${MAX_EFFECTS} effects` });
+        return;
+      }
+      const type = select.value;
+      const effect = { type, ...(effectDefaults(type) ?? {}) };
+      report(doc.updateClip(clip.id, { effects: [...effects, effect] }), `${EFFECT_BY_ID.get(type)?.name ?? type} added`);
+    }, 'accent'));
+    wrap.body.append(addRow);
+
+    if (!effects.length) {
+      wrap.body.append(el('p', 'insp-note', 'Effects run in order before the grade — blur, distort, stylise, then colour. Stack up to eight.'));
+    }
+
+    const patchEffect = (index, patch, message) => {
+      const next = effects.map((effect, i) => (i === index ? { ...effect, ...patch } : effect));
+      report(doc.updateClip(clip.id, { effects: next }), message);
+    };
+
+    effects.forEach((effect, index) => {
+      const spec = EFFECT_BY_ID.get(effect.type);
+      if (!spec) return;
+      const card = el('div', 'fx-card');
+      const head = el('div', 'fx-card__head');
+      const badge = el('span', 'fx-card__index', String(index + 1));
+      const tools = el('div', 'fx-card__tools');
+      const move = (delta) => {
+        const target = index + delta;
+        if (target < 0 || target >= effects.length) return;
+        const next = [...effects];
+        const [item] = next.splice(index, 1);
+        next.splice(target, 0, item);
+        report(doc.updateClip(clip.id, { effects: next }), `${spec.name} moved ${delta < 0 ? 'up' : 'down'}`);
+      };
+      const up = el('button', 'icon-btn icon-btn--tiny', '↑');
+      up.type = 'button';
+      up.title = 'Move effect earlier';
+      up.addEventListener('click', () => move(-1));
+      const down = el('button', 'icon-btn icon-btn--tiny', '↓');
+      down.type = 'button';
+      down.title = 'Move effect later';
+      down.addEventListener('click', () => move(1));
+      const remove = el('button', 'icon-btn icon-btn--tiny icon-btn--danger');
+      remove.type = 'button';
+      remove.innerHTML = icon('trash', 11);
+      remove.title = 'Remove effect';
+      remove.addEventListener('click', () => {
+        report(doc.updateClip(clip.id, { effects: effects.filter((_, i) => i !== index) }), `${spec.name} removed`);
+      });
+      tools.append(up, down, remove);
+      head.append(badge, el('strong', 'fx-card__name', spec.name), tools);
+
+      const body = el('div', 'fx-card__body');
+      for (const param of spec.params) {
+        const value = effect[param.key] ?? param.default;
+        if (param.type === 'color') {
+          body.append(field(param.label, colorInput(value, (hex) => patchEffect(index, { [param.key]: hex }, `${spec.name} ${param.label.toLowerCase()}`))));
+        } else if (param.type === 'enum') {
+          body.append(field(param.label, selectInput(value, param.options.map(([id, label]) => ({
+            value: id, label,
+          })), (next) => patchEffect(index, { [param.key]: next }, `${spec.name} ${param.label.toLowerCase()}`))));
+        } else {
+          const percent = param.max <= 2 && param.min >= 0;
+          body.append(rangeField(param.label, value, {
+            min: param.min,
+            max: param.max,
+            step: param.step,
+            format: percent ? formatPercent : (v) => String(Math.round(v * 100) / 100),
+          }, (next) => patchEffect(index, { [param.key]: next }, `${spec.name} ${param.label.toLowerCase()}`)));
+        }
+      }
+      body.append(rangeField('Mix', effect.mix ?? 1, {
+        min: 0, max: 1, step: 0.01, format: formatPercent,
+      }, (next) => patchEffect(index, { mix: next }, `${spec.name} mix`)));
+      card.append(head, body);
+      wrap.body.append(card);
+    });
+
+    if (effects.length) {
+      wrap.body.append(actionButton('Clear effects', 'trash', () => {
+        report(doc.updateClip(clip.id, { effects: undefined }), 'Effects cleared');
+      }));
+    }
+    root.append(wrap.wrap);
+  }
+
+  function renderMotionGraphics() {
+    const wrap = section('Motion graphics', clip.keyframes ? 'keyframed' : 'presets');
+    const grid = el('div', 'motion-grid');
+    for (const preset of MOTION_PRESETS) {
+      const button = el('button', 'motion-chip');
+      button.type = 'button';
+      button.title = preset.hint;
+      button.append(el('span', 'motion-chip__name', preset.name));
+      button.addEventListener('click', () => {
+        const next = applyMotion(preset.id, clip.keyframes, clip.duration);
+        if (!next) return;
+        report(doc.updateClip(clip.id, { keyframes: next }), `Motion: ${preset.name}`);
+      });
+      grid.append(button);
+    }
+    wrap.body.append(grid);
+    wrap.body.append(el('p', 'insp-note', 'Every preset writes ordinary keyframes, so the result stays editable on the timeline.'));
+    if (clip.keyframes) {
+      wrap.body.append(actionButton('Clear all animation', 'trash', () => {
+        report(doc.updateClip(clip.id, { keyframes: undefined }), 'All keyframes cleared');
       }));
     }
     root.append(wrap.wrap);
@@ -960,7 +1550,7 @@ export function createInspector({
     const selection = doc.selection;
     createInspector({
       root, project: doc.raw, clip: selection?.clip ?? null, track: selection?.track ?? null,
-      library, doc, getTime, onStatus, onSave, onNewProject,
+      library, doc, getTime, getFrame, onStatus, onSave, onNewProject,
     });
   };
 

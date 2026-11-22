@@ -25,6 +25,7 @@ const MENUS = [
       { label: 'Load example — Motion pack (new assets)', action: 'example-pack' },
       { label: 'Load example — Effects lab', action: 'example-lab' },
       { label: 'Load example — AI showcase', action: 'example-ai' },
+      { label: 'Load example — Colour suite', action: 'example-suite' },
     ],
   },
   {

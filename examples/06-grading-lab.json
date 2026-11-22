@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "id": "colour-suite",
+  "name": "Colour suite",
+  "canvas": {
+    "aspect": "16:9",
+    "fps": 30,
+    "background": "#060A13"
+  },
+  "duration": 12000,
+  "media": [
+    {
+      "id": "cascade",
+      "kind": "image",
+      "src": "assets/media/bg-cascade.svg",
+      "name": "Cascade backdrop"
+    },
+    {
+      "id": "iris",
+      "kind": "image",
+      "src": "assets/media/bg-iris.svg",
+      "name": "Iris backdrop"
+    },
+    {
+      "id": "sweep",
+      "kind": "image",
+      "src": "assets/media/bg-sweep.svg",
+      "name": "Sweep backdrop"
+    },
+    {
+      "id": "screen",
+      "kind": "image",
+      "src": "assets/media/green-screen.svg",
+      "name": "Green screen subject"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "backdrops",
+      "type": "video",
+      "name": "Backdrops",
+      "clips": [
+        {
+          "id": "bd-cascade",
+          "type": "image",
+          "start": 0,
+          "duration": 4000,
+          "media": "cascade",
+          "grade": {
+            "contrast": 0.2,
+            "saturation": 0.14,
+            "temperature": 0.12,
+            "vignette": 0.28
+          },
+          "wheels": {
+            "shadows": {
+              "x": -0.7,
+              "y": 0.4,
+              "l": -0.02
+            },
+            "highlights": {
+              "x": 0.75,
+              "y": 0.3,
+              "l": 0.04
+            }
+          },
+          "effects": [
+            {
+              "type": "glow",
+              "amount": 0.5,
+              "radius": 26,
+              "threshold": 0.55
+            }
+          ]
+        },
+        {
+          "id": "bd-iris",
+          "type": "image",
+          "start": 3800,
+          "duration": 4000,
+          "transitionIn": {
+            "asset": "transition/iris",
+            "duration": 450
+          },
+          "media": "iris",
+          "grade": {
+            "contrast": 0.2,
+            "saturation": 0.16,
+            "vignette": 0.3
+          },
+          "wheels": {
+            "shadows": {
+              "x": -0.8,
+              "y": -0.2,
+              "l": 0
+            },
+            "highlights": {
+              "x": 0.7,
+              "y": -0.5,
+              "l": 0.03
+            }
+          },
+          "hsl": {
+            "blues": {
+              "h": 14,
+              "s": 0.45,
+              "l": 0.02
+            },
+            "magentas": {
+              "h": -8,
+              "s": 0.5,
+              "l": 0.04
+            }
+          },
+          "effects": [
+            {
+              "type": "kaleidoscope",
+              "segments": 8,
+              "rotate": 10
+            },
+            {
+              "type": "scanlines",
+              "amount": 0.25,
+              "spacing": 3
+            }
+          ]
+        },
+        {
+          "id": "bd-sweep",
+          "type": "image",
+          "start": 7600,
+          "duration": 4400,
+          "transitionIn": {
+            "asset": "transition/light-sweep",
+            "duration": 450
+          },
+          "media": "sweep",
+          "grade": {
+            "temperature": 0.3,
+            "contrast": 0.1,
+            "grain": 0.22,
+            "vignette": 0.24
+          },
+          "curves": {
+            "master": [
+              [
+                0,
+                0.04
+              ],
+              [
+                0.35,
+                0.32
+              ],
+              [
+                0.75,
+                0.82
+              ],
+              [
+                1,
+                0.98
+              ]
+            ]
+          },
+          "wheels": {
+            "shadows": {
+              "x": -0.3,
+              "y": 0.35,
+              "l": 0
+            },
+            "highlights": {
+              "x": 0.6,
+              "y": 0.25,
+              "l": 0.05
+            }
+          },
+          "hsl": {
+            "greens": {
+              "h": -12,
+              "s": 0.2,
+              "l": 0.03
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "subject",
+      "type": "video",
+      "name": "Subject",
+      "clips": [
+        {
+          "id": "subject-1",
+          "type": "image",
+          "start": 1800,
+          "duration": 3400,
+          "media": "screen",
+          "fit": "contain",
+          "key": {
+            "color": "#00FF00",
+            "tolerance": 0.32,
+            "softness": 0.16,
+            "spill": 0.45
+          },
+          "effects": [
+            {
+              "type": "glow",
+              "amount": 0.6,
+              "radius": 18,
+              "threshold": 0.72
+            }
+          ],
+          "keyframes": {
+            "scale": [
+              {
+                "t": 0,
+                "v": 1,
+                "ease": "easeInOut"
+              },
+              {
+                "t": 3400,
+                "v": 1.12,
+                "ease": "easeInOut"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "titles",
+      "type": "text",
+      "name": "Titles",
+      "clips": [
+        {
+          "id": "title-colour",
+          "type": "text",
+          "start": 400,
+          "duration": 2800,
+          "text": "COLOUR\nSUITE",
+          "style": {
+            "font": "sans",
+            "size": 0.12,
+            "weight": 800,
+            "color": "#EAF2FF",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 0.8,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/pop-in",
+            "duration": 600
+          },
+          "effects": [
+            {
+              "type": "glow",
+              "amount": 0.55,
+              "radius": 20,
+              "threshold": 0.6
+            }
+          ]
+        },
+        {
+          "id": "title-tools",
+          "type": "text",
+          "start": 4200,
+          "duration": 2800,
+          "text": "CURVES · WHEELS · HSL",
+          "style": {
+            "font": "mono",
+            "size": 0.06,
+            "weight": 500,
+            "color": "#7BF1FF",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.82,
+            "width": 0.86,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/tracking-in",
+            "duration": 700
+          }
+        },
+        {
+          "id": "title-ops",
+          "type": "text",
+          "start": 8000,
+          "duration": 3000,
+          "text": "EVERY EFFECT\nIS AN OPERATION",
+          "style": {
+            "font": "condensed",
+            "size": 0.085,
+            "weight": 900,
+            "color": "#FFD9A0",
+            "align": "center",
+            "lineHeight": 1.15
+          },
+          "box": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 0.84,
+            "valign": "middle"
+          },
+          "animateIn": {
+            "asset": "text/word-cascade",
+            "duration": 800
+          }
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "name": "Sound design",
+      "clips": [
+        {
+          "id": "sfx-open",
+          "type": "audio",
+          "start": 0,
+          "duration": 900,
+          "sound": {
+            "asset": "sfx/whoosh"
+          }
+        },
+        {
+          "id": "sfx-hit",
+          "type": "audio",
+          "start": 3800,
+          "duration": 900,
+          "sound": {
+            "asset": "sfx/hit"
+          }
+        },
+        {
+          "id": "sfx-chime",
+          "type": "audio",
+          "start": 7600,
+          "duration": 900,
+          "sound": {
+            "asset": "sfx/chime"
+          }
+        },
+        {
+          "id": "sfx-rise",
+          "type": "audio",
+          "start": 9400,
+          "duration": 1800,
+          "sound": {
+            "asset": "sfx/riser"
+          }
+        }
+      ]
+    }
+  ]
+}

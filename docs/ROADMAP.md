@@ -15,11 +15,14 @@ Rules that do not change:
 - Five type treatments in the text inspector.
 - A deep-blue workstation theme, a denser timeline, effect badges and keyframe diamonds on clips.
 - Eight generated SVG backdrops plus a generated green-screen subject.
-- Device media import for video, photos and audio, with relinking and an honest offline card.
-- Chroma key, shape masks, blend modes, colour grading, crop, flip, speed ramps, freeze, reverse and audio detach.
+- Device media import for video, photos and audio, with relinking, generated posters, real Recorder-WebM durations, dedupe and an honest offline card.
+- Chroma key, shape masks, blend modes, crop, flip, speed ramps, freeze, reverse and audio detach.
+- A 33³ LUT colour pipeline: 17 grade controls, 21 looks, per-channel curves, three colour wheels, six HSL bands, live histogram + vectorscope.
+- An ordered stack of 24 GPU effects (blur, clarity, glow, light leak, duotone, halftone, kaleidoscope, glitch, VHS, scanlines and more) with per-effect mix.
+- 15 motion presets that write ordinary keyframes.
 - Keyframe authoring in the inspector; captions from SRT/VTT.
 - Four canvas formats (16:9, 9:16, 1:1, 4:5) and export presets.
-- Three capability reels: the 24-asset pack, and the 12-second effects lab that keys, masks, blends, crops and grades at once.
+- Four capability reels: the 24-asset pack, the 12-second effects lab, the 16-second AI showcase and the 12-second colour suite.
 
 ## Next 10 moves
 
@@ -97,7 +100,7 @@ Split the timeline into chunks, render each in a Web Worker with `OffscreenCanva
 
 ## Three bets I would take next
 
-1. **Keyframes + curves.** Every asset already animates; the user cannot direct the result. This is the highest ratio of perceived power to schema change, and it makes the existing library feel twice as large.
+1. **Keyframe lanes.** Every asset already animates and the colour suite gives the picture depth; what is still missing is a lane where diamonds can be dragged, eased and copied rather than typed into the inspector. This is the highest ratio of perceived power to schema change.
 2. **A mask you can draw, and a tracker.** Import works and chroma key removes a screen, but a pen-tool mask plus motion tracking is the difference between a fixed vignette and rotoscoping a subject.
 3. **MCP director loop.** The server, operations and self-repair errors exist. The missing half is seeing the picture: a poster render, then a brief-to-storyboard pass.
 

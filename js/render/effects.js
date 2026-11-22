@@ -9,7 +9,11 @@
  * costs about a tenth of that and looks identical after scaling.
  */
 
+import { gradeFilter } from './grade.js';
+
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
+
+export { gradeFilter };
 
 export function hexToRgb(hex) {
   const value = String(hex ?? '#000000').replace('#', '');
@@ -18,18 +22,6 @@ export function hexToRgb(hex) {
     parseInt(value.slice(2, 4), 16) || 0,
     parseInt(value.slice(4, 6), 16) || 0,
   ];
-}
-
-/** CSS filter string for a grade object. Returns 'none' when nothing is set. */
-export function gradeFilter(grade) {
-  if (!grade) return 'none';
-  const parts = [];
-  if (grade.brightness) parts.push(`brightness(${(1 + grade.brightness).toFixed(3)})`);
-  if (grade.contrast) parts.push(`contrast(${(1 + grade.contrast).toFixed(3)})`);
-  if (grade.saturation) parts.push(`saturate(${(1 + grade.saturation).toFixed(3)})`);
-  if (grade.hue) parts.push(`hue-rotate(${grade.hue.toFixed(1)}deg)`);
-  if (grade.blur) parts.push(`blur(${grade.blur.toFixed(2)}px)`);
-  return parts.length ? parts.join(' ') : 'none';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -72,6 +64,14 @@ function noiseTile() {
  */
 export function paintGradeOverlays(ctx, grade, width, height) {
   if (!grade) return;
+
+  if (grade.fade) {
+    ctx.save();
+    ctx.globalAlpha = clamp(grade.fade, 0, 1) * 0.22;
+    ctx.fillStyle = '#8a8478';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
 
   if (grade.temperature) {
     const warm = grade.temperature > 0;

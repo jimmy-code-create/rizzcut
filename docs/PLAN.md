@@ -1,12 +1,12 @@
 # Plan
 
-Phase 2 only: the format, the library, the player and the editing surface, each testable on its own. The MCP server is phase 3.
+Phases 2–4: the format, the library, the player, the editing surface, the AI layer and the colour suite, each testable on its own.
 
 ## Step 1 — Timeline format (done)
 
 | Task | How it was verified |
 | --- | --- |
-| `schema/timeline.schema.json` — draft 2020-12, strict, ms and normalized units | `npx ajv-cli@5 validate --spec=draft2020` accepts all three examples |
+| `schema/timeline.schema.json` — draft 2020-12, strict, ms and normalized units | `npx ajv-cli@5 validate --spec=draft2020` accepts all six examples |
 | `docs/TIMELINE.md` — field tables, eight semantic rules, authoring steps | Rules match what `js/timeline/validate.js` enforces |
 | Two example projects: 16:9 promo, 9:16 reel | Both validate; `node tools/selftest.mjs` re-checks them on every run |
 | Proof that the format rejects bad input | Nine injected mistakes are rejected with path-level messages |
@@ -26,7 +26,7 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 
 | Task | How it was verified |
 | --- | --- |
-| `js/timeline/validate.js` — schema rules + eight semantic rules | All three examples accepted, nine bad fixtures rejected |
+| `js/timeline/validate.js` — schema rules + ten semantic rules | All examples accepted, nine bad fixtures rejected |
 | `js/timeline/model.js` — compiled tracks, keyframe sampling, transition lookup | Drives the renderer and the audio scheduler from one model |
 | `js/render/renderer.js` — deterministic frame at `t` | Same `t` twice draws the same pixels (no `Math.random` in render paths; glitch jitter is a hash of local time) |
 | `js/audio/engine.js` — SFX rendered to buffers, clips scheduled against `AudioContext` time | Seeking restarts playback from the new time; risers stretch to their clip length |
@@ -39,7 +39,7 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 | Task | How it was verified |
 | --- | --- |
 | Workstation UI: menu bar, tool rail, project bin, monitor, inspector, timeline dock | Loads `01-promo-16x9.json` with no console errors; renders at 1440 px and at 432 px with panel drawers |
-| `js/project/templates.js` — four starting points, two formats, five frame rates, any duration, background, optional sound | `node tools/check-templates.mjs`: all 720 combinations accepted by `validateProject` |
+| `js/project/templates.js` — four starting points, four formats, five frame rates, any duration, background, optional sound | `node tools/check-templates.mjs`: all 1440 combinations accepted by `validateProject` |
 | `js/project/doc.js` — validated edits, selection, undo/redo | Text edit updated the timeline, bin and inspector atomically; undo reverted it, redo reapplied it, toolbar and menu both work |
 | New Project dialog with a live renderer preview | Created a 9:16 8 s social reel; canvas became 1080×1920, 9 clips, 2 tracks, validator clean |
 | Timeline drag, trim, split, add, delete, duplicate | Drag clamped to the next clip's transition allowance (start 500 ms, not 1000 ms); split produced `hero` + `hero-b-1`; two titles added to an empty 5 s sequence fit on one track |
@@ -98,7 +98,7 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 
 | Task | How it was verified |
 | --- | --- |
-| One operation vocabulary | `js/ai/ops.js` holds 26 operations and `OPERATIONS` metadata; the self-test runs one of every kind and fails if any documented operation is missing a handler |
+| One operation vocabulary | `js/ai/ops.js` holds 35 operations and `OPERATIONS` metadata; the self-test runs one of every kind and fails if any documented operation is missing a handler |
 | Atomic, attributed edits | The self-test applies an overlapping clip and asserts `ok: false`, `errors[0].op === 0`, a “busy” message and an unchanged project |
 | CLI | `node tools/ai.mjs apply examples/05-ai-ops.json --out …` builds the 16 s showcase; `describe` and `validate` read it back; exit code 1 on failure |
 | MCP server | A real stdio client session: `initialize` → 13 tools → `new_project` (1:1) → `apply_operations` (media + clip + mask/grade) → `describe_project` → an unknown op returning `isError` → `save_project` writing 793 bytes |
@@ -106,10 +106,25 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 | A project built only from operations | `examples/05-ai-ops.json` (35 operations) generates `examples/05-ai-showcase.json`; the self-test asserts the two are byte-identical and the editor loads the result with 15 clips and zero warnings |
 | Docs that cannot drift | `docs/AI.md` and the MCP tool descriptions are derived from the same `OPERATIONS` list the handlers implement |
 
+## Step 9 — Colour suite, effect stack, motion presets, better import (done)
+
+| Task | How it was verified |
+| --- | --- |
+| 33³ LUT grade with 17 controls | `tools/selftest.mjs` builds the LUT and asserts identity at neutral, monochrome at saturation −1 and real hue rotation; the browser test applied each look and sampled the frame |
+| Named looks that write real values | 21 look chips exist; clicking Teal & orange wrote `grade`, `wheels` and `contrast` into the clip JSON and the inspector showed the same numbers |
+| Ordered effect stack (24 effects, 8 max) | Added halftone through the UI, reordered and removed cards; every effect was applied to the lab clip and sampled for a changed frame; unknown ids and out-of-range params are rejected by the validator |
+| Curves, wheels, HSL | Dragged a master curve point (wrote `curves.master`), a shadows puck (wrote `wheels.shadows`), and the blues band (wrote `hsl.blues.h`); all edits undid cleanly |
+| Scopes | RGB histogram and vectorscope sample the composited monitor; the histogram showed 61 distinct colours and the vectorscope real points on the effects lab |
+| Motion presets | 15 presets write keyframes; Push in wrote `scale` 1 → 1.12 and the clip animates without a new contract field |
+| Better import | Imported the 12.1 s WebM and a 1440×940 PNG together: real durations and resolutions in the bin, generated posters, dedupe by name + size, sequential placement from the playhead, one summary in the status bar |
+| WebGL correctness | Fixed two first-frame bugs found by the browser pass: a new LUT was uploaded onto the source texture unit (the LUT atlas showed as a rainbow) and effect passes stored vertically flipped frames. The colour-suite example now renders with an upright title, clean key and correct grade |
+| AI coverage | 9 new operations (35 total) cover grade, effects, curves, wheels, HSL, looks and motion presets; `examples/06-grading-ops.json` reproduces `examples/06-grading-lab.json` byte for byte in the self-test |
+| Documentation | `README`, `docs/TIMELINE.md` and `docs/AI.md` describe the new fields and operations; AJV validates all six examples against the rewritten schema |
+
 ## Known limits
 
 - Export is realtime capture (`MediaRecorder`), so a 10 s project takes 10 s to record and its quality is whatever the browser encodes. A WebCodecs path would be faster than realtime and is the natural upgrade.
-- Video import is exercised with a clip recorded in the page by `MediaRecorder`, not with real camera footage. Codec support still depends on what the browser can decode.
+- Video import is exercised with a clip recorded in the page by `MediaRecorder` (including the infinite-duration WebM case), not with real camera footage. Codec support still depends on what the browser can decode.
 - Reversed video is stepped frame by frame rather than played smoothly, because Chromium cannot play a video backwards. Export and scrubbing are exact; live playback of a reversed clip is not smooth.
 - Chroma key processes pixels at half the canvas resolution: full 1080p keying is roughly ten times slower and would not hold 30 fps in JavaScript. Edges are scaled back up, so fine hair detail is soft.
 - Masks are shapes only. There is no pen-tool mask editor and no motion tracking; polygon points are edited in JSON, not on the canvas.
@@ -117,6 +132,8 @@ Phase 2 only: the format, the library, the player and the editing surface, each 
 - Canvas resolution follows the aspect preset (1920×1080, 1080×1920, 1080×1080, 1080×1350). Export can scale down but there is no custom resolution.
 - Imported media lives in the browser session. The JSON references `local://<name>` and needs a relink after reopening; there is no IndexedDB cache yet.
 - No AI *model* runs here: no speech-to-text, no generative video, no learned background removal. Captions are imported and keying is a real chroma key, by design. What ships is the AI *control surface*: operations, MCP, CLI and an in-page API.
+- Effects and the LUT grade need WebGL. When it is unavailable the grade falls back to CSS filters and the effect stack is skipped (documented and surfaced by `lookAvailable`); there is no CPU implementation of the 24 effects.
+- The tone-curve editor is a spline with draggable points, not a full bezier/keyframe curve editor; the curve points live per channel on the clip, not in a keyframe lane.
 - An agent can edit and validate but not encode: video export still happens in the browser, because the canvas, WebAudio graph and MediaRecorder live there. `export_plan` states this rather than pretending.
 - The editing surface has no multi-select, track reordering, collapsing or nesting. Audio clip overlaps are packed into stacked lanes rather than separate tracks.
 - Undo history is in-memory only; saving writes a JSON download and does not persist to local storage.

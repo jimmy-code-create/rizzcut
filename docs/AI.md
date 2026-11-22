@@ -33,14 +33,19 @@ node tools/ai.mjs contract | head -40
 | `fitDuration` | project length = the last clip end |
 | `addMedia` / `removeMedia` | the media bin: `video`, `image` or `audio`, any path/URL/`local://name` |
 | `addTrack` / `setTrack` / `removeTrack` / `orderTracks` | track stack, names, mute, volume, paint order |
-| `addClip` | text, image, video or audio clip; type inferred from the track |
-| `updateClip` | **any** clip field, deep-merged: `transform`, `opacity`, `style`, `box`, `fit`, `speed`, `crop`, `flip`, `grade`, `mask`, `key`, `blend`, `transitionIn`, `animateIn/Out`, `keyframes`, `sound`, `volume`, `fadeIn/Out`, `trimStart`, `loop`, `muted`, `freeze`, `reverse` |
+| `addClip` | text, image, video or audio clip; type inferred from the track. `transition: {asset, duration}` opens on a transition that overlaps the previous clip |
+| `updateClip` | **any** clip field, deep-merged: `transform`, `opacity`, `style`, `box`, `fit`, `speed`, `crop`, `flip`, `grade`, `effects`, `curves`, `wheels`, `hsl`, `mask`, `key`, `blend`, `transitionIn`, `animateIn/Out`, `keyframes`, `sound`, `volume`, `fadeIn/Out`, `trimStart`, `loop`, `muted`, `freeze`, `reverse` |
 | `removeClip` / `moveClip` / `trimClip` / `splitClip` / `duplicateClip` | the cut |
 | `freezeClip` / `reverseClip` / `setSpeed` | time |
 | `detachAudio` | copies a video's source to an audio track and mutes the video |
 | `setKeyframes` / `removeKeyframe` / `clearKeyframes` | `opacity`, `volume`, `x`, `y`, `scale`, `rotate`, `speed` |
 | `setTransition` / `setAnimation` | library transitions and text in/out animations |
 | `addCaptions` | SRT-style cues as text clips on a Captions track |
+| `setGrade` | patches any of the 17 grade keys (`exposure` … `clarity`) |
+| `setCurves` / `setWheels` / `setHsl` | per-channel tone curves, three colour wheels, six HSL bands |
+| `setEffects` / `addEffect` / `removeEffect` | the ordered effect stack: 24 ids, 8 per clip, per-effect params and mix |
+| `applyLook` | writes one of 21 named looks as concrete grade/curves/wheels/hsl/effects values |
+| `motionPreset` | writes one of 15 motion presets as ordinary keyframes |
 
 Because `updateClip` is a deep merge, the entire look system is reachable with
 it: a chroma key, an ellipse mask, a warm grade, a soft-light blend and a crop
@@ -70,7 +75,7 @@ A session looks like this:
 
 ```jsonc
 // tools/call → get_contract
-{ "operations": [ …25 entries… ], "enums": { "aspects": ["16:9","9:16","1:1","4:5"], … } }
+{ "operations": [ …35 entries… ], "enums": { "aspects": ["16:9","9:16","1:1","4:5"], … } }
 
 // tools/call → new_project
 { "name": "Launch reel", "aspect": "9:16", "duration": 12000 }
@@ -115,6 +120,12 @@ operations — four shots, a keyed subject, graded looks, a mask, keyframed
 scale and position, four animated titles, three captions and three sounds.
 `node tools/ai.mjs apply examples/05-ai-ops.json --out examples/05-ai-showcase.json`
 regenerates `examples/05-ai-showcase.json` byte for byte; the self-test checks it.
+
+`examples/06-grading-ops.json` is a 12-second colour-suite reel built the same
+way: three graded backdrops, a keyed subject, glow, kaleidoscope, scanlines,
+curves, wheels, HSL, a transitions passed to `addClip`, motion presets and glow
+on a text layer. `node tools/ai.mjs apply examples/06-grading-ops.json --out examples/06-grading-lab.json`
+must reproduce the committed file; the self-test asserts it byte for byte.
 
 ## In the browser
 

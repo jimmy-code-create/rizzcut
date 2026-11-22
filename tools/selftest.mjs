@@ -4,7 +4,7 @@
  *
  *   1. the library catalog and its twenty-four files agree with each other
  *   2. every library id named in the schema resolves to a file
- *   3. all three examples validate
+ *   3. all six examples validate
  *   4. injected mistakes are rejected with a useful message
  *
  * Run: node tools/selftest.mjs
@@ -17,6 +17,10 @@ import { fileURLToPath } from 'node:url';
 import { catalogFromAssets, formatValidation, validateProject } from '../js/timeline/validate.js';
 import { parseCaptions, timeToMs } from '../js/ui/captions-dialog.js';
 import { OPERATIONS, applyOperations, describeProject } from '../js/ai/ops.js';
+import { EFFECTS, EFFECT_TYPES, checkEffect, effectDefaults } from '../js/render/effect-catalog.js';
+import { buildLut, curveTable, hslToRgb, rgbToHsl } from '../js/render/grade.js';
+import { LOOKS, activeLook, lookPatch } from '../js/render/looks.js';
+import { MOTION_PRESETS, motionKeyframes } from '../js/render/motion.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async (relative) => JSON.parse(await readFile(path.join(root, relative), 'utf8'));
@@ -97,6 +101,7 @@ const exampleFiles = [
   'examples/03-motion-pack.json',
   'examples/04-effects-lab.json',
   'examples/05-ai-showcase.json',
+  'examples/06-grading-lab.json',
 ];
 const examples = new Map();
 for (const file of exampleFiles) {
@@ -180,7 +185,7 @@ rejects('a crop that leaves the source', (p) => {
 }, 'x + w must not exceed 1');
 
 rejects('an unknown grade property', (p) => {
-  p.tracks[0].clips[0].grade = { exposure: 1 };
+  p.tracks[0].clips[0].grade = { sharpness: 1 };
 }, 'unknown grade property');
 
 rejects('a mask with two points', (p) => {
@@ -199,10 +204,114 @@ const speedProject = clone();
 speedProject.tracks[0].clips[0].keyframes = { speed: [{ t: 0, v: 0.5 }, { t: 900, v: 2 }] };
 expect('a speed ramp validates', validateProject(speedProject, catalog).ok);
 
+/* -------------------------------------------------------------------------- */
+console.log('\nColour suite');
+/* -------------------------------------------------------------------------- */
+
+const gradeProject = clone();
+const gradeClip = gradeProject.tracks[0].clips[0];
+gradeClip.grade = {
+  exposure: 0.4, brightness: 0.1, contrast: 0.2, saturation: -0.2, vibrance: 0.3,
+  temperature: 0.25, tint: -0.1, hue: 8, highlights: -0.2, shadows: 0.2,
+  whites: 0.1, blacks: -0.1, fade: 0.15, vignette: 0.3, grain: 0.2, clarity: 0.4,
+};
+gradeClip.curves = { master: [[0, 0], [0.4, 0.5], [1, 1]], r: [[0, 0.02], [1, 0.98]] };
+gradeClip.wheels = { shadows: { x: -0.5, y: 0.3, l: 0 }, highlights: { x: 0.4, y: 0.2, l: 0.05 } };
+gradeClip.hsl = { reds: { h: -8, s: 0.2, l: 0.05 } };
+gradeClip.effects = [
+  { type: 'blur', radius: 6 },
+  { type: 'glow', amount: 0.8, radius: 18, threshold: 0.6 },
+  { type: 'duotone', shadow: '#0B1E3A', highlight: '#FFD9A0', amount: 0.8, mix: 0.9 },
+];
+const gradeResult = validateProject(gradeProject, catalog);
+expect('a full colour suite and effect stack validates', gradeResult.ok, formatValidation(gradeResult, 4).join(' | '));
+
+expect(`the effect catalogue lists ${EFFECTS.length} effects`, EFFECTS.length >= 24, `got ${EFFECTS.length}`);
+expect('every effect id is unique', new Set(EFFECT_TYPES).size === EFFECT_TYPES.length);
+expect('every effect declares defaults that pass its own checker', EFFECTS.every((effect) => checkEffect({
+  type: effect.id, ...effectDefaults(effect.id),
+}).length === 0));
+
+expect('every look resolves to a patch', LOOKS.every((look) => look.id === 'original' || lookPatch(look.id) !== null));
+const lookResults = LOOKS.filter((look) => look.id !== 'original').map((look) => {
+  const project = clone();
+  Object.assign(project.tracks[0].clips[0], lookPatch(look.id));
+  return { id: look.id, result: validateProject(project, catalog) };
+});
+const badLooks = lookResults.filter((entry) => !entry.result.ok);
+expect('every look writes a valid clip', badLooks.length === 0, badLooks.map((entry) => `${entry.id}: ${formatValidation(entry.result, 2).join(' | ')}`).join('\n        '));
+const lookProject = clone();
+Object.assign(lookProject.tracks[0].clips[0], lookPatch('teal-orange'));
+expect('activeLook recognises a look it just applied', activeLook(lookProject.tracks[0].clips[0])?.id === 'teal-orange');
+
+rejects('an effect type that does not exist', (p) => {
+  p.tracks[0].clips[0].effects = [{ type: 'lens-flare' }];
+}, 'unknown effect');
+
+rejects('an effect parameter outside its range', (p) => {
+  p.tracks[0].clips[0].effects = [{ type: 'blur', radius: 100 }];
+}, 'between 0 and 40');
+
+rejects('an unknown effect parameter', (p) => {
+  p.tracks[0].clips[0].effects = [{ type: 'blur', radius: 4, wobble: 2 }];
+}, 'unknown property');
+
+rejects('more than eight effects', (p) => {
+  p.tracks[0].clips[0].effects = Array.from({ length: 9 }, () => ({ type: 'grain', amount: 0.1 }));
+}, 'at most 8');
+
+rejects('a curve whose x runs backwards', (p) => {
+  p.tracks[0].clips[0].curves = { master: [[0, 0], [0.8, 0.4], [0.2, 0.9]] };
+}, 'x must increase');
+
+rejects('a colour wheel outside its range', (p) => {
+  p.tracks[0].clips[0].wheels = { shadows: { x: 1.4, y: 0 } };
+}, 'between -1 and 1');
+
+rejects('an unknown HSL band', (p) => {
+  p.tracks[0].clips[0].hsl = { oranges: { h: 4 } };
+}, 'unknown colour band');
+
+const identityLut = buildLut({});
+const lutIndex = (r, g, b) => (b * 33 * 33 + g * 33 + r) * 4;
+const mid = lutIndex(16, 16, 16);
+expect('an untouched clip produces a neutral LUT', Math.abs(identityLut[mid] - 128) <= 2, String(identityLut[mid]));
+const greyLut = buildLut({ grade: { saturation: -1 } });
+const red = lutIndex(32, 0, 0);
+expect('saturation -1 renders a red as grey', Math.abs(greyLut[red] - greyLut[red + 1]) <= 2 && Math.abs(greyLut[red + 1] - greyLut[red + 2]) <= 2, [...greyLut.slice(red, red + 3)].join(','));
+expect('the LUT is 33 cubed RGBA', identityLut.length === 33 * 33 * 33 * 4);
+expect('a curve table keeps its endpoints', Math.abs(curveTable([[0, 0.1], [1, 0.9]])[0] - 0.1) < 1e-6);
+expect('HSL round-trips a colour', (() => {
+  const [r, g, b] = hslToRgb(0.62, 0.5, 0.45);
+  const [h, s, l] = rgbToHsl(r, g, b);
+  return Math.abs(h - 0.62) < 0.01 && Math.abs(s - 0.5) < 0.01 && Math.abs(l - 0.45) < 0.01;
+})());
+
+/* -------------------------------------------------------------------------- */
+console.log('\nMotion presets');
+/* -------------------------------------------------------------------------- */
+
+expect(`the motion catalogue lists ${MOTION_PRESETS.length} presets`, MOTION_PRESETS.length >= 14);
+expect('every preset builds keyframes for a 2 s clip', MOTION_PRESETS.every((preset) => {
+  const built = motionKeyframes(preset.id, 2000);
+  return built && Object.values(built).every((list) => list.length >= 2 && list.every((frame) => frame.t >= 0 && frame.t <= 2000));
+}));
+expect('push-in ends at 1.12 scale', motionKeyframes('push-in', 2000).scale.at(-1).v === 1.12);
+expect('an unknown preset returns null', motionKeyframes('zoom-blast', 2000) === null);
+
 
 /* -------------------------------------------------------------------------- */
 console.log('\nAI operations');
 /* -------------------------------------------------------------------------- */
+
+const suiteOps = await readJson('examples/06-grading-ops.json');
+const suiteGenerated = applyOperations(null, suiteOps, { catalog });
+const suiteCommitted = await readJson('examples/06-grading-lab.json');
+expect(
+  'the colour suite is exactly what its operations produce',
+  suiteGenerated.ok && JSON.stringify(suiteGenerated.project) === JSON.stringify(suiteCommitted),
+  'run: node tools/ai.mjs apply examples/06-grading-ops.json --out examples/06-grading-lab.json',
+);
 
 const aiOps = await readJson('examples/05-ai-ops.json');
 const generated = applyOperations(null, aiOps, { catalog });
@@ -230,6 +339,15 @@ const coverage = [
   { op: 'addTrack', type: 'video', id: 'overlay', name: 'Overlay' },
   { op: 'addClip', track: 'overlay', media: 'footage', at: 0, duration: 4000, id: 'foot' },
   { op: 'updateClip', clipId: 'foot', patch: { grade: { contrast: 0.1 } } },
+  { op: 'applyLook', clipId: 'foot', look: 'cinematic' },
+  { op: 'setGrade', clipId: 'foot', grade: { contrast: 0.2, saturation: 0.1, vignette: 0.2 } },
+  { op: 'setCurves', clipId: 'foot', curves: { master: [[0, 0], [1, 1]] } },
+  { op: 'setWheels', clipId: 'foot', wheels: { shadows: { x: 0.1, y: 0.1, l: 0 } } },
+  { op: 'setHsl', clipId: 'foot', hsl: { blues: { h: 5, s: 0.1, l: 0 } } },
+  { op: 'setEffects', clipId: 'foot', effects: [{ type: 'glow', amount: 0.4 }] },
+  { op: 'addEffect', clipId: 'foot', type: 'vhs', params: { amount: 0.3 } },
+  { op: 'removeEffect', clipId: 'foot', index: 0 },
+  { op: 'motionPreset', clipId: 'foot', preset: 'push-in' },
   { op: 'setSpeed', clipId: 'foot', speed: 1.5 },
   { op: 'setKeyframes', clipId: 'foot', property: 'speed', points: [{ t: 0, v: 0.5 }, { t: 1000, v: 2 }] },
   { op: 'removeKeyframe', clipId: 'foot', property: 'speed', t: 0 },
