@@ -40,6 +40,18 @@ const PATHS = {
   drive: '<path d="M2.8 9.2h10.4M4 9.2l1-4.6h6l1 4.6"/><circle cx="5.2" cy="11.4" r="1" fill="currentColor" stroke="none"/><circle cx="10.8" cy="11.4" r="1" fill="currentColor" stroke="none"/>',
   reset: '<path d="M3.2 8a4.8 4.8 0 1 1 1.5 3.5M3.4 4v3.6h3.6"/>',
   eye: '<path d="M1.8 8S4 4.3 8 4.3 14.2 8 14.2 8 12 11.7 8 11.7 1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.7"/>',
+  menu: '<path d="M2.5 4.4h11M2.5 8h11M2.5 11.6h11"/>',
+  split: '<path d="M8 2.4v3.2M8 10.4v3.2M3 6.2h10M3 9.8h10" /><path d="M6.2 8h3.6"/>',
+  captions: '<rect x="1.8" y="4" width="12.4" height="8" rx="2"/><path d="M6.6 7.2a1.6 1.6 0 1 0 0 1.6M11 7.2a1.6 1.6 0 1 0 0 1.6"/>',
+  speed: '<circle cx="8" cy="8.6" r="4.6"/><path d="M8 8.6 10.4 6M6.2 2.4h3.6"/>',
+  sparkle: '<path d="M8 2.2l1.5 4.1L13.6 8l-4.1 1.7L8 13.8 6.5 9.7 2.4 8l4.1-1.7Z"/>',
+  music: '<circle cx="5.2" cy="11.2" r="2.2"/><circle cx="12" cy="9.6" r="1.8"/><path d="M7.4 11.2V4.2l6.4-1.4v6.8"/>',
+  adjust: '<path d="M3 8h10"/><circle cx="6.2" cy="8" r="1.8"/><path d="M2.6 4.2h4M9.4 4.2h4M2.6 11.8h4M9.4 11.8h4"/>',
+  tutorial: '<path d="M8 3 2.2 5.6 8 8.2l5.8-2.6Z"/><path d="M4.2 7v3.2c0 1 1.7 1.8 3.8 1.8s3.8-.8 3.8-1.8V7"/><path d="M13.8 5.8v3.4"/>',
+  scissors: '<circle cx="4.2" cy="11.4" r="1.9"/><circle cx="4.2" cy="4.6" r="1.9"/><path d="M5.8 5.6 13.4 12M5.8 10.4 13.4 4"/>',
+  folder: '<path d="M2 4.6h4l1.4 1.6H14v6.2H2Z"/>',
+  volume: '<path d="M2.6 6.2h2.2L8 3.4v9.2L4.8 9.8H2.6z"/><path d="M10.4 6.2a2.6 2.6 0 0 1 0 3.6M12.4 4.6a5 5 0 0 1 0 6.8"/>',
+  check: '<path d="m3.2 8.4 3 3 6.6-7"/>',
 };
 
 export function icon(name, size = 16) {

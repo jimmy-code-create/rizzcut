@@ -325,16 +325,18 @@ function clipWipe(ctx, layout, columnWidth, top, wipe) {
 }
 
 function fillStyled(ctx, text, x, y, style, color) {
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
   const stroke = style.stroke;
   if ((stroke?.width ?? 0) > 0) {
     const size = Number.parseFloat(String(ctx.font).match(/([\d.]+)px/)?.[1] ?? 0) || 0;
+    // Draw the stroke first at double width: half of it sits outside the glyph
+    // and the fill covers the inner half, so a thick border never eats the text.
     ctx.strokeStyle = stroke.color ?? '#000000';
-    ctx.lineWidth = Math.max(0.5, size * stroke.width);
+    ctx.lineWidth = Math.max(1, size * stroke.width * 2);
     ctx.lineJoin = 'round';
     ctx.strokeText(text, x, y);
   }
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
 }
 
 function lineStartX(ctx, style, line, alignX) {

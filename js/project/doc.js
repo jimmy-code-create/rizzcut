@@ -9,6 +9,7 @@ import { compileProject, sampleKeyframes, sourceOffsetAt } from '../timeline/mod
 import { CANVAS_SIZES, FPS_VALUES, validateProject } from '../timeline/validate.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const clampInt = (value, lo, hi) => Math.min(hi, Math.max(lo, Math.round(value)));
 
 function findRawClip(project, clipId) {
@@ -64,6 +65,18 @@ function trimProject(project) {
       return true;
     });
   }
+}
+
+/** First gap at or after `at` that fits the whole clip, or null. */
+function dropStart(clips, at, wanted, projectDuration) {
+  const sorted = [...clips].sort((a, b) => a.start - b.start);
+  let start = clampInt(at, 0, Math.max(0, projectDuration - wanted));
+  for (let guard = 0; guard < 60; guard += 1) {
+    const hit = sorted.find((clip) => start < clip.start + clip.duration && start + wanted > clip.start);
+    if (!hit) break;
+    start = hit.start + hit.duration;
+  }
+  return start + wanted > projectDuration ? null : start;
 }
 
 function placeClip(track, at, wanted, projectDuration) {
@@ -243,11 +256,51 @@ export function createDocument({ catalog, library }) {
       if (!found) throw new Error('That clip no longer exists');
       assertUnlocked(found.track);
       for (const [key, value] of Object.entries(patch)) {
+        if (UNSAFE_KEYS.has(key)) throw new Error(`unsafe object key "${key}"`);
         if (value === undefined) delete found.clip[key];
         else found.clip[key] = clone(value);
       }
       normalizeClip(found.clip, project.duration);
     }, record);
+  }
+
+  /**
+   * Move a clip to another track in one edit. Types must match (text to text,
+   * sounds to sounds, video/image to video), and on a visual track the clip is
+   * nudged right to the first gap that fits it whole.
+   */
+  function moveClipToTrack(clipId, trackId, at = 0) {
+    return update((project) => {
+      const found = findRawClip(project, clipId);
+      if (!found) throw new Error('That clip no longer exists');
+      const target = project.tracks.find((track) => track.id === trackId);
+      if (!target) throw new Error('That track no longer exists');
+      if (target.id === found.track.id) throw new Error('The clip is already on that track');
+      assertUnlocked(found.track);
+      assertUnlocked(target);
+
+      const allowed = { video: ['video', 'image'], text: ['text'], audio: ['audio'] };
+      if (!(allowed[target.type] ?? []).includes(found.clip.type)) {
+        throw new Error(`A ${found.clip.type} clip can’t live on the “${target.name ?? target.id}” track`);
+      }
+
+      const wanted = found.clip.duration;
+      const index = found.track.clips.indexOf(found.clip);
+      found.track.clips.splice(index, 1);
+
+      let start;
+      if (target.type === 'audio') {
+        start = clampInt(at, 0, Math.max(0, project.duration - wanted));
+        if (start + wanted > project.duration) throw new Error(`No room on “${target.name ?? target.id}”`);
+      } else {
+        start = dropStart(target.clips, at, wanted, project.duration);
+        if (start === null) throw new Error(`No room on “${target.name ?? target.id}” at that time`);
+      }
+
+      found.clip.start = start;
+      target.clips.push(found.clip);
+      normalizeClip(found.clip, project.duration);
+    });
   }
 
   /** One undo entry for a drag: begin before moving, end after the last move. */
@@ -731,6 +784,7 @@ export function createDocument({ catalog, library }) {
     selectClip,
     setProjectSettings,
     updateClip,
+    moveClipToTrack,
     deleteClip,
     duplicateClip,
     splitClip,

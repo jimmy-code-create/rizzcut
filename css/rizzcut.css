@@ -1,0 +1,1846 @@
+/* ==========================================================================
+   RizzCut — brand layer + phone shell
+   Loaded after editor.css. Tokens live in base.css (see DESIGN.md).
+   Desktop keeps the dense timeline layout; anything narrower than 880 px (or
+   a coarse pointer) gets the phone shell: top bar, monitor, timeline, tool rail.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Brand chrome
+   -------------------------------------------------------------------------- */
+
+.menubar {
+  border-top: 0;
+  background: linear-gradient(180deg, var(--ink-2), var(--chrome));
+  border-bottom: 1px solid #050507;
+  height: 46px;
+  padding: 0 10px;
+  gap: 10px;
+}
+
+.menubar__brand {
+  gap: 8px;
+  padding-right: 6px;
+}
+
+.menubar__brand .logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  filter: drop-shadow(0 1px 6px rgba(255, 214, 10, 0.22));
+}
+
+.brand-word {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--text);
+}
+
+.brand-word b {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.menu {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu:hover {
+    background: var(--panel-3);
+    color: var(--text);
+  }
+}
+
+.menu[aria-expanded="true"] {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.doc-name {
+  font-size: 12px;
+}
+
+.doc-badge {
+  border-radius: 999px;
+  border-color: var(--line);
+  padding: 2px 7px;
+  color: var(--muted);
+}
+
+.app-menu {
+  border-radius: 12px;
+  border-color: var(--line);
+  background: #121218;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
+  padding: 6px;
+}
+
+.app-menu__item {
+  border-radius: 8px;
+  font-size: 12.5px;
+  min-height: 32px;
+}
+
+.app-menu__item:hover {
+  background: var(--panel-3);
+}
+
+/* --------------------------------------------------------------------------
+   2. Surfaces and controls
+   -------------------------------------------------------------------------- */
+
+.panel {
+  background: var(--panel);
+}
+
+.panel__head {
+  background: var(--panel-head);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.tabs .tab,
+.tab {
+  border-radius: 8px 8px 0 0;
+}
+
+.statusbar {
+  background: var(--chrome);
+  border-top: 1px solid var(--line-soft);
+}
+
+.btn,
+.button {
+  border-radius: 8px;
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn--sm {
+  height: 26px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.btn--accent,
+#export {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+  font-weight: 750;
+  height: 30px;
+  padding: 0 14px;
+}
+
+.btn--accent:hover,
+#export:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.btn:active,
+#export:active {
+  transform: scale(0.97);
+}
+
+.btn:disabled,
+#export:disabled {
+  opacity: 0.6;
+}
+
+.icon-btn {
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--panel-3);
+    color: var(--text);
+  }
+
+  .btn:hover,
+  .button:hover {
+    background: #1b1b25;
+    border-color: var(--ink-11);
+  }
+}
+
+.icon-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.inp {
+  border-radius: 8px;
+  background: var(--ink-1);
+  border-color: var(--line);
+  height: 28px;
+}
+
+.preset-chip,
+.chip,
+.tl__flag {
+  border-radius: 999px;
+}
+
+.tool {
+  border-radius: 9px;
+}
+
+.tool.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.play-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+}
+
+.play-btn:hover {
+  background: var(--accent-hover);
+}
+
+.timecode {
+  border-radius: 8px;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.timecode--dim {
+  color: var(--dim);
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  background: var(--ink-8);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--ink-10);
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #565666;
+  background-clip: content-box;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  background: var(--accent);
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+}
+
+input[type="range"]::-moz-range-thumb {
+  background: var(--accent);
+  width: 12px;
+  height: 12px;
+}
+
+input[type="range"]::-moz-range-track {
+  background: var(--ink-8);
+}
+
+/* timeline ---------------------------------------------------------------- */
+
+.tl__playhead {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 214, 10, 0.5);
+}
+
+/* ruler labels were below 4.5:1 against the panel */
+.tl__tick {
+  color: var(--muted);
+  font-size: 9.5px;
+  border-left-color: var(--ink-9);
+}
+
+.tl__clip {
+  border-radius: 7px;
+}
+
+.tl__clip--video,
+.tl__clip[data-type="video"] {
+  background: linear-gradient(180deg, #7c4ff0, #5b34c4);
+}
+
+.tl__clip--audio,
+.tl__clip[data-type="audio"] {
+  background: linear-gradient(180deg, #1fc7e0, #0e93ab);
+}
+
+.tl__clip.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.tl__handle {
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.tl__drag-tip {
+  border-radius: 999px;
+  background: #101018;
+  border: 1px solid var(--line);
+}
+
+/* dialogs ---------------------------------------------------------------- */
+
+.dialog__panel {
+  border-radius: 16px;
+  border-color: var(--line);
+  background: #101015;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+
+.dialog__head {
+  background: transparent;
+}
+
+.dialog__head h2,
+.dialog__head h3 {
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.dialog .seg {
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.dialog .seg__btn {
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+@media (max-width: 880px) {
+  .dialog .seg__btn {
+    min-height: 44px;
+    font-size: 12px;
+  }
+}
+
+.dialog__foot {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* --------------------------------------------------------------------------
+   3. Phone shell
+   -------------------------------------------------------------------------- */
+
+body.rc-mobile .app {
+  height: 100dvh;
+  min-height: 100dvh;
+}
+
+body.rc-mobile .workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.rc-mobile .toolrail {
+  display: none;
+}
+
+body.rc-mobile .editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.rc-mobile .upper {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.rc-mobile .panel--monitor {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+}
+
+body.rc-mobile .panel--monitor > .panel__head {
+  display: none;
+}
+
+body.rc-mobile .monitor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+body.rc-mobile .monitor__stage {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+}
+
+body.rc-mobile .monitor__canvas-wrap {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
+body.rc-mobile .monitor__bar {
+  height: 52px;
+  gap: 8px;
+  padding: 0 10px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--chrome);
+  flex-wrap: nowrap;
+}
+
+body.rc-mobile .monitor__time {
+  order: 0;
+  flex: none;
+}
+
+body.rc-mobile .timecode {
+  font-size: 11px;
+  padding: 5px 7px;
+  letter-spacing: 0.02em;
+}
+
+body.rc-mobile .monitor__buttons {
+  order: 1;
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+
+body.rc-mobile .monitor__buttons .icon-btn {
+  width: 38px;
+  height: 38px;
+}
+
+body.rc-mobile .play-btn {
+  width: 46px;
+  height: 46px;
+}
+
+body.rc-mobile .monitor__scrub {
+  order: 2;
+  flex: 1.1;
+  min-width: 64px;
+}
+
+body.rc-mobile .monitor__fps,
+body.rc-mobile .monitor__scale {
+  display: none;
+}
+
+/* timeline dock ----------------------------------------------------------- */
+
+body.rc-mobile .panel--timeline {
+  height: clamp(190px, 25dvh, 230px);
+  min-height: 160px;
+  flex: none;
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: var(--panel);
+}
+
+/* The context bar is fixed above the home indicator. Reserve its exact height
+   in the shell so the timeline is never cut off behind it. */
+body.rc-mobile {
+  --bottom-bar: 0px;
+}
+
+body.rc-mobile.rc-has-selection {
+  --bottom-bar: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+
+body.rc-mobile.rc-has-selection .app {
+  padding-bottom: var(--bottom-bar);
+}
+
+body.rc-mobile .panel__head--timeline {
+  height: 34px;
+  padding: 0 8px 0 10px;
+  gap: 6px;
+}
+
+body.rc-mobile .panel__head--timeline .tab {
+  font-size: 11px;
+}
+
+body.rc-mobile .tl-tools {
+  gap: 2px;
+}
+
+body.rc-mobile .tl-tools .btn__label,
+body.rc-mobile .tl-tools .mono-label,
+body.rc-mobile #tl-meta {
+  display: none;
+}
+
+body.rc-mobile .tl-tools .zoom {
+  width: 62px;
+}
+
+body.rc-mobile .tl__handle {
+  width: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 5px;
+}
+
+body.rc-mobile .tl__scroll {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  /* A finger pans; two fingers are ours for zoom. No page magnification. */
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+}
+
+body.rc-mobile .tl__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* status bar is replaced by the toast on phones */
+
+body.rc-mobile .statusbar {
+  display: none;
+}
+
+body.rc-mobile .menubar {
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 10px 0;
+  gap: 8px;
+  background: var(--chrome);
+}
+
+body.rc-mobile .menubar__menus {
+  display: none;
+}
+
+body.rc-mobile .menubar__doc {
+  flex: 1;
+  justify-content: flex-start;
+  padding: 0 2px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+body.rc-mobile .doc-name {
+  font-size: 13px;
+  max-width: none;
+  font-weight: 600;
+}
+
+body.rc-mobile .doc-state {
+  display: none;
+}
+
+body.rc-mobile .doc-badge {
+  display: none;
+}
+
+body.rc-mobile .menubar__right {
+  gap: 4px;
+}
+
+body.rc-mobile #undo,
+body.rc-mobile #redo,
+body.rc-mobile #export-label {
+  display: none;
+}
+
+body.rc-mobile #export {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+body.rc-mobile #export .ic svg {
+  width: 18px;
+  height: 18px;
+}
+
+body.rc-mobile .only-narrow {
+  display: none;
+}
+
+body.rc-mobile .brand-word {
+  display: inline;
+  font-size: 16px;
+}
+
+body.rc-mobile .menubar__brand .logo {
+  width: 30px;
+  height: 30px;
+}
+
+body.rc-mobile .menubar__brand {
+  padding-right: 9px;
+  border-right: 1px solid var(--line);
+}
+
+body.rc-mobile .doc-name {
+  color: var(--text);
+}
+
+/* top-bar icon buttons */
+
+body.rc-mobile .rc-menu-btn {
+  display: inline-flex;
+}
+
+.rc-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  flex: none;
+}
+
+.rc-menu-btn:active {
+  background: var(--panel-3);
+}
+
+/* --------------------------------------------------------------------------
+   4. Bottom tool rail
+   -------------------------------------------------------------------------- */
+
+.rc-rail {
+  display: none;
+}
+
+body.rc-mobile .rc-rail {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 2px;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 4px env(safe-area-inset-bottom, 0px);
+  background: var(--chrome);
+  border-top: 1px solid var(--line-soft);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+body.rc-mobile .rc-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rc-rail__btn {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 46px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9.5px;
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.rc-rail__btn .ic svg {
+  width: 21px;
+  height: 21px;
+}
+
+.rc-rail__btn:active {
+  background: var(--panel-3);
+  color: var(--text);
+  transform: scale(0.96);
+}
+
+.rc-rail__btn.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Direct manipulation on the monitor: the canvas must own the gesture so a
+   layer drag or a pinch is never cancelled by the page/scroll viewport. */
+.monitor__canvas-wrap,
+#preview {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   5. Sheets (media, inspector, menu)
+   -------------------------------------------------------------------------- */
+
+.rc-sheet-host {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  pointer-events: none;
+}
+
+.rc-sheet-host[hidden] {
+  display: none;
+}
+
+.rc-sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: auto;
+}
+
+.rc-sheet:focus,
+.rc-sheet:focus-visible {
+  outline: none;
+}
+
+.rc-sheet__close:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.rc-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 85dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: #101015;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6);
+  transform: translateY(102%);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+
+.rc-sheet-host.is-open .rc-sheet {
+  transform: none;
+}
+
+.rc-sheet-host.is-open .rc-sheet__backdrop {
+  opacity: 1;
+}
+
+.rc-sheet__grab {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 22px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.rc-sheet__grab::after {
+  content: "";
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ink-10);
+}
+
+.rc-sheet__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 8px 16px;
+  touch-action: none;
+}
+
+.rc-sheet__title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.rc-sheet__close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rc-sheet__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* the panels keep their own internals; the sheet only supplies the frame */
+
+body.rc-mobile .rc-sheet .panel--media,
+body.rc-mobile .rc-sheet .panel--inspector {
+  position: static;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body.rc-mobile .rc-sheet .panel__head {
+  display: none;
+}
+
+body.rc-mobile .rc-sheet .panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.rc-mobile .rc-sheet .media__scroll {
+  overflow: visible;
+}
+
+/* touch-sized controls inside sheets */
+
+@media (pointer: coarse) {
+  body.rc-mobile .rc-sheet .inp,
+  body.rc-mobile .rc-sheet input[type="text"],
+  body.rc-mobile .rc-sheet input[type="number"],
+  body.rc-mobile .rc-sheet input[type="search"],
+  body.rc-mobile .rc-sheet select,
+  body.rc-mobile .rc-sheet textarea,
+  body.rc-mobile .dialog input[type="text"],
+  body.rc-mobile .dialog input[type="number"],
+  body.rc-mobile .dialog select {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  body.rc-mobile .rc-sheet .btn,
+  body.rc-mobile .rc-sheet .preset-chip,
+  body.rc-mobile .rc-sheet .icon-btn,
+  body.rc-mobile .dialog .btn {
+    min-height: 40px;
+  }
+
+  body.rc-mobile .rc-sheet .icon-btn {
+    width: 40px;
+    min-width: 40px;
+  }
+
+  body.rc-mobile .rc-sheet .preset-chip {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
+  body.rc-mobile .tl__row .tl__clip {
+    min-height: 32px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Mobile dialogs become bottom sheets
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 880px) {
+  .dialog {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dialog__panel,
+  .dialog__panel--wide {
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    border-bottom: 0;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    display: flex;
+    flex-direction: column;
+    animation: rc-sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dialog__panel::before {
+    content: "";
+    align-self: center;
+    flex: none;
+    width: 42px;
+    height: 4px;
+    margin: 10px 0 2px;
+    border-radius: 999px;
+    background: var(--ink-10);
+  }
+
+  .dialog__head {
+    padding: 10px 16px 8px;
+  }
+
+  .dialog__head h2 {
+    font-size: 19px;
+    font-weight: 780;
+    letter-spacing: -0.02em;
+  }
+
+  .dialog__head p {
+    font-size: 12.5px;
+    color: var(--muted);
+    max-width: 46ch;
+  }
+
+  .dialog__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 16px 12px;
+  }
+
+  .dialog__foot {
+    flex: none;
+    gap: 8px;
+    padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: #0c0c11;
+  }
+
+  .dialog__foot .btn {
+    flex: 1;
+    height: 46px;
+    font-size: 14px;
+  }
+
+  .dialog__note {
+    display: none;
+  }
+}
+
+@keyframes rc-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0.7;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. Toast (replaces the status bar on phones)
+   -------------------------------------------------------------------------- */
+
+.rc-toast {
+  position: fixed;
+  left: 50%;
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  height: auto;
+  max-height: 32dvh;
+  overflow: hidden;
+  z-index: var(--z-toast);
+  max-width: min(92vw, 420px);
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: rgba(20, 20, 26, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  text-align: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+
+.rc-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.rc-toast[data-tone="error"] {
+  border-color: rgba(255, 107, 107, 0.6);
+  color: #ffd7d7;
+}
+
+.rc-toast[data-tone="ok"] {
+  border-color: rgba(255, 214, 10, 0.5);
+}
+
+/* --------------------------------------------------------------------------
+   8. Guided tour
+   -------------------------------------------------------------------------- */
+
+.rc-tour {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tour);
+  pointer-events: none;
+}
+
+.rc-tour[hidden] {
+  display: none;
+}
+
+.rc-tour__spot {
+  position: absolute;
+  border-radius: 14px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62), 0 0 26px rgba(255, 214, 10, 0.35);
+  transition: top 220ms ease, left 220ms ease, width 220ms ease, height 220ms ease, opacity 200ms ease;
+  pointer-events: none;
+}
+
+.rc-tour__spot[hidden] {
+  display: none;
+}
+
+.rc-tour__card {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  max-height: 60dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  background: #fdfdfd;
+  color: #101014;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  animation: rc-tour-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+@keyframes rc-tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rc-tour__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rc-tour__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #14130a;
+}
+
+.rc-tour__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rc-tour__title {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.rc-tour__x {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b6b76;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rc-tour__body {
+  font-size: 14px;
+  line-height: 1.42;
+  color: #4c4c56;
+  margin: 0;
+}
+
+.rc-tour__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #ececef;
+  margin-top: 2px;
+}
+
+.rc-tour__count {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #8a8a95;
+}
+
+.rc-tour__nav {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f0f3;
+  color: #14141a;
+}
+
+.rc-tour__nav--next,
+.rc-tour__nav--done {
+  background: var(--accent);
+  color: #14130a;
+  width: auto;
+  min-width: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.rc-tour__nav:disabled {
+  opacity: 0.4;
+}
+
+.rc-tour__nav:active {
+  transform: scale(0.95);
+}
+
+/* desktop: park the card bottom-centre instead of full width */
+
+@media (min-width: 881px) {
+  .rc-tour__card {
+    left: 50%;
+    right: auto;
+    width: 400px;
+    transform: translateX(-50%);
+    bottom: 28px;
+  }
+
+  .rc-tour__card {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Tutorial gallery
+   -------------------------------------------------------------------------- */
+
+.rc-guides {
+  display: grid;
+  gap: 10px;
+}
+
+.rc-guide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel-2);
+  color: var(--text);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.rc-guide:active {
+  background: var(--panel-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rc-guide:hover {
+    background: var(--panel-3);
+    border-color: var(--line-strong);
+  }
+}
+
+.rc-guide__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rc-guide__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-guide__title {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rc-guide__sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--dim);
+  margin-top: 2px;
+}
+
+.rc-menu-group {
+  margin: 10px 0 4px 4px;
+  font: 600 9.5px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.rc-menu-group:first-child {
+  margin-top: 0;
+}
+
+.rc-guide__go {
+  flex: none;
+  color: var(--faint);
+}
+
+/* --------------------------------------------------------------------------
+   10. Landscape phones: give the timeline more room, shrink the rail
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 880px) and (orientation: landscape) and (max-height: 520px) {
+  body.rc-mobile .menubar {
+    height: calc(45px + env(safe-area-inset-top, 0px));
+  }
+
+  /* Preview left, timeline right: a stacked layout leaves no room for either. */
+  body.rc-mobile .editor {
+    flex-direction: row;
+  }
+
+  body.rc-mobile .upper {
+    flex: 1 1 46%;
+    min-width: 0;
+  }
+
+  body.rc-mobile .panel--timeline {
+    flex: 1 1 54%;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line-soft);
+  }
+
+  body.rc-mobile .monitor__stage {
+    padding: 4px;
+  }
+
+  body.rc-mobile .monitor__bar {
+    height: 44px;
+    padding: 0 6px;
+  }
+
+  body.rc-mobile .monitor__time {
+    display: none;
+  }
+
+  body.rc-mobile .rc-rail {
+    height: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .rc-rail__btn {
+    flex: 1 0 56px;
+    min-width: 56px;
+    font-size: 9.5px;
+  }
+
+  .rc-rail__btn .ic svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Coarse pointers generally: bigger hit areas
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 400px) {
+  body.rc-mobile .panel__head--timeline {
+    padding: 0 4px 0 8px;
+    gap: 4px;
+  }
+
+  body.rc-mobile .panel__head--timeline .tab {
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+
+  body.rc-mobile .tl-tools .zoom {
+    display: none;
+  }
+
+  body.rc-mobile .tl-tools {
+    gap: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .menu {
+    height: 34px;
+  }
+
+  .tl__flag {
+    min-width: 30px;
+    min-height: 30px;
+  }
+
+  .app-menu__item {
+    min-height: 44px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. Reduced motion
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-sheet,
+  .rc-sheet__backdrop,
+  .rc-tour__spot,
+  .rc-tour__card,
+  .dialog__panel {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   13. CapCut-style clip editing (mobile inspector)
+   ========================================================================== */
+
+body.rc-mobile.rc-has-selection .rc-rail {
+  display: none;
+}
+
+.qe-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-bottom-bar);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: calc(66px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px env(safe-area-inset-bottom, 0px);
+  background: rgba(11, 11, 15, 0.98);
+  border-top: 1px solid var(--line-soft);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  backdrop-filter: blur(10px);
+}
+
+.qe-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.qe-bar[hidden] {
+  display: none;
+}
+
+.qe-bar__btn {
+  flex: 1 1 0;
+  min-width: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.qe-bar__btn:active {
+  background: var(--panel-3);
+  color: var(--text);
+  transform: scale(0.96);
+}
+
+.qe-bar__btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.qe-bar__btn--back {
+  flex: 0 0 38px;
+  min-width: 38px;
+  color: var(--text);
+  background: var(--panel-2);
+  border-radius: 999px;
+  height: 38px;
+  align-self: center;
+}
+
+.qe-bar__btn--accent {
+  color: #ff9b9b;
+}
+
+.qe-panel {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-bottom-panel);
+  max-height: 46dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(20, 20, 27, 0.99);
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.55);
+  animation: qe-up 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+.qe-panel[hidden] {
+  display: none;
+}
+
+@keyframes qe-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.qe-panel__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 6px 16px;
+}
+
+.qe-panel__title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.qe-panel__done {
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 750;
+  height: 32px;
+  padding: 0 14px;
+}
+
+.qe-panel__done:active {
+  transform: scale(0.96);
+}
+
+.qe-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 18px;
+  padding: 6px 16px 18px;
+}
+
+.qe-slider {
+  display: grid;
+  gap: 2px;
+}
+
+.qe-slider__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.qe-slider__label,
+.qe-chips__label {
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.qe-slider__value {
+  min-width: 58px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  color: var(--accent);
+  font: 600 12px/1 var(--mono);
+  text-align: center;
+}
+
+.qe-range {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  touch-action: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+
+.qe-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: #2c2c39;
+}
+
+.qe-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10.5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.qe-range::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: #2c2c39;
+}
+
+.qe-range::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.qe-chips {
+  display: grid;
+  gap: 8px;
+}
+
+.qe-chips__row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.qe-chips__row::-webkit-scrollbar {
+  display: none;
+}
+
+.qe-chips__row--wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.qe-chip {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.qe-chip:active {
+  transform: scale(0.96);
+}
+
+.qe-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 750;
+}
+
+.qe-swatches {
+  gap: 10px;
+}
+
+.qe-swatch {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  padding: 0;
+}
+
+.qe-swatch.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.qe-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.qe-toggle__text {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.qe-toggle__label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.qe-toggle__hint {
+  font-size: 11.5px;
+  color: var(--dim);
+  line-height: 1.35;
+}
+
+.qe-toggle input[type="checkbox"] {
+  flex: none;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  background: #2c2c39;
+  position: relative;
+  transition: background 150ms ease;
+}
+
+.qe-toggle input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #f6f6f8;
+  transition: transform 150ms ease;
+}
+
+.qe-toggle input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+
+.qe-toggle input[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+  background: var(--accent-ink);
+}
+
+.qe-note {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--dim);
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   14. Timeline: readable track names, thumb-sized handles only on selection
+   -------------------------------------------------------------------------- */
+
+body.rc-mobile {
+  --tl-label: 112px;
+}
+
+body.rc-mobile .tl__label {
+  width: var(--tl-label);
+  gap: 4px;
+  padding: 0 4px 0 8px;
+}
+
+body.rc-mobile .tl__name {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+body.rc-mobile .tl__count,
+body.rc-mobile .tl__flag {
+  display: none;
+}
+
+body.rc-mobile .tl__mute,
+body.rc-mobile .tl__lock {
+  width: 22px;
+  height: 22px;
+}
+
+/* Trim grips: a slim accent bar inset from the clip edge, so the label and
+   thumbnail stay readable. The invisible ::before keeps the finger target big. */
+body.rc-mobile .tl__handle {
+  top: 5px;
+  bottom: 5px;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+body.rc-mobile .tl__handle--left {
+  left: 3px;
+  border-left: 0;
+}
+
+body.rc-mobile .tl__handle--right {
+  right: 3px;
+  border-right: 0;
+}
+
+body.rc-mobile .tl__clip.is-selected .tl__handle {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A held clip lifts off the timeline, so it is obvious the drag has taken. */
+body.rc-mobile .tl__clip.is-lifted {
+  transform: scale(1.06);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65), 0 0 0 2px var(--accent);
+}
+
+body.rc-mobile .tl__clip {
+  min-height: 30px;
+  padding: 5px 10px;
+}
+
+body.rc-mobile .tl__clip-name {
+  font-size: 10.5px;
+}
+
+body.rc-mobile .tl__corner-title {
+  font-size: 9px;
+}

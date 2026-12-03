@@ -324,6 +324,10 @@ function colorInput(value, onPick) {
 function field(label, control, hint) {
   const row = el('div', 'field');
   row.append(el('span', 'field__label', label), control);
+  const input = control?.matches?.('input, select, textarea')
+    ? control
+    : control?.querySelector?.('input, select, textarea');
+  if (input && !input.getAttribute('aria-label') && !input.id) input.setAttribute('aria-label', label);
   if (hint) row.append(el('span', 'field__hint', hint));
   return row;
 }
@@ -358,6 +362,7 @@ function rangeField(label, value, { min, max, step = 0.01, format }, onCommit) {
   head.append(el('span', 'field__label', label), readout);
   const input = el('input', 'range');
   input.type = 'range';
+  input.setAttribute('aria-label', label);
   input.min = String(min);
   input.max = String(max);
   input.step = String(step);
@@ -1734,7 +1739,7 @@ export function createInspector({
       const dl = el('dl', 'kf-list');
       for (const keyframe of list) {
         const item = el('div');
-        item.append(el('dt', null, `${(keyframe.t / 1000).toFixed(2)}s`), el('dd', null, String(keyframe.v)));
+        const value = el('dd', null, String(keyframe.v));
         const remove = el('button', 'icon-btn icon-btn--tiny');
         remove.type = 'button';
         remove.innerHTML = icon('trash', 11);
@@ -1742,7 +1747,8 @@ export function createInspector({
         remove.addEventListener('click', () => {
           report(doc.removeKeyframe(clip.id, keyframeProp, clip.start + keyframe.t), 'Keyframe removed');
         });
-        item.append(remove);
+        value.append(remove);
+        item.append(el('dt', null, `${(keyframe.t / 1000).toFixed(2)}s`), value);
         dl.append(item);
       }
       wrap.body.append(dl);

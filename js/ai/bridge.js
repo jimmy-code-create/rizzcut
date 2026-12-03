@@ -88,5 +88,7 @@ export function installAiBridge({ doc, catalog = null, onImport = null, onExport
   };
 
   window.motionAI = api;
+  // RizzCut name; the old handle stays so existing MCP/CLI drivers keep working.
+  window.rizzCut = api;
   return api;
 }

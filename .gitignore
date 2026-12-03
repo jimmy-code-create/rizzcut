@@ -1,1 +1,20 @@
 /freebuff-sites-build/
+node_modules/
+artifacts/
+_dist/
+.env
+.env.*
+!.env.example
+media/source/
+
+# large/generated (not for source repo)
+media/
+*.zip
+*.mp4
+.claude/
+artifacts/
+freebuff-sites-build/
+node_modules/
+.env
+.env.*
+!.env.example

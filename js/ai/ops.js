@@ -34,6 +34,10 @@ import { LOOK_IDS, lookPatch } from '../render/looks.js';
 import { MOTION_IDS, motionKeyframes } from '../render/motion.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const assertSafeKey = (key) => {
+  if (UNSAFE_KEYS.has(key)) throw new Error(`unsafe object key "${key}"`);
+};
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -173,6 +177,7 @@ function round(value) {
 /** Deep merge where null deletes a key and arrays replace wholesale. */
 function merge(target, patch) {
   for (const [key, value] of Object.entries(patch)) {
+    assertSafeKey(key);
     if (value === null) {
       delete target[key];
     } else if (isObject(value) && isObject(target[key])) {

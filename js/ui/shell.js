@@ -6,7 +6,7 @@
 
 import { icon } from './icons.js';
 
-const MENUS = [
+export const MENUS = [
   {
     id: 'file',
     label: 'File',
@@ -23,7 +23,7 @@ const MENUS = [
       { sep: true },
       { label: 'Load example — Aurora promo', action: 'example-promo' },
       { label: 'Load example — Glitch reel', action: 'example-reel' },
-      { label: 'Load example — Motion pack (new assets)', action: 'example-pack' },
+      { label: 'Load example — Effect pack (new assets)', action: 'example-pack' },
       { label: 'Load example — Effects lab', action: 'example-lab' },
       { label: 'Load example — AI showcase', action: 'example-ai' },
       { label: 'Load example — Colour suite', action: 'example-suite' },
@@ -69,6 +69,8 @@ const MENUS = [
     id: 'help',
     label: 'Help',
     items: [
+      { label: 'Tutorials', action: 'tutorials' },
+      { label: 'Guided tour', action: 'tour' },
       { label: 'Keyboard shortcuts', action: 'shortcuts' },
       { label: 'Open test harness', action: 'test-page' },
       { label: 'Timeline format reference', action: 'format-docs' },
@@ -318,7 +320,7 @@ export function createShell({ actions, getState, onTool }) {
     fpsBadge.textContent = fps ? `${fps} fps` : '—';
     dirtyBadge.textContent = dirty ? 'Edited' : 'Saved';
     dirtyBadge.classList.toggle('is-dirty', Boolean(dirty));
-    document.title = `${name || 'Untitled project'} — Motion`;
+    document.title = `${name || 'Untitled project'} — RizzCut`;
   }
 
   setTool(tool);

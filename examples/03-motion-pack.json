@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "motion-pack",
-  "name": "Motion Pack — 12s capability reel",
+  "name": "Effect pack — 12s capability reel",
   "description": "A 12-second 16:9 sequence in two halves. The first four beats show the new text animations over generated SVG backdrops. The last four show the new transitions on the backdrop track while the titles cut cleanly. Every image is generated in assets/media; nothing is downloaded.",
   "canvas": { "aspect": "16:9", "fps": 30, "background": "#0A0A0C" },
   "duration": 12000,

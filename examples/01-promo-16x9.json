@@ -17,7 +17,7 @@
           "type": "text",
           "start": 0,
           "duration": 2400,
-          "text": "MOTION\nFIRST",
+          "text": "CUT IT.\nSHIP IT.",
           "style": {
             "font": "condensed",
             "size": 0.2,
@@ -45,7 +45,7 @@
           "type": "text",
           "start": 2500,
           "duration": 3000,
-          "text": "an editor that writes itself",
+          "text": "the editor that ships itself",
           "style": {
             "font": "sans",
             "size": 0.062,

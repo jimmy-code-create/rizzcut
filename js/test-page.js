@@ -27,13 +27,13 @@ const { assets, index, catalog } = library;
 
 /* catalog integrity ------------------------------------------------------- */
 
-check('index.json lists twenty-four assets', index.assets.length === 24, `got ${index.assets.length}`);
+check('index.json lists thirty-two assets', index.assets.length === 32, `got ${index.assets.length}`);
 check('every index entry loaded', assets.length === index.assets.length, `${assets.length} files`);
 
 const byCategory = (category) => assets.filter((asset) => asset.category === category);
 check('eight text animations', byCategory('text-animation').length === 8);
 check('eight transitions', byCategory('transition').length === 8);
-check('eight sound effects', byCategory('sfx').length === 8);
+check('sixteen sound effects', byCategory('sfx').length === 16);
 
 for (const asset of assets) {
   const entry = asset.indexEntry;
@@ -72,7 +72,7 @@ const enumIds = new Set([
   ...schema.$defs.textAnimation.properties.asset.enum,
   ...schema.$defs.audioClip.properties.sound.properties.asset.enum,
 ]);
-check('schema enums list twenty-four ids', enumIds.size === 24, [...enumIds].join(', '));
+check('schema enums list thirty-two ids', enumIds.size === 32, [...enumIds].join(', '));
 for (const id of enumIds) check(`schema enum ${id} resolves`, catalog.has(id));
 
 /* table ------------------------------------------------------------------- */

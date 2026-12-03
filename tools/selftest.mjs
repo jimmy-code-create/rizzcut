@@ -269,6 +269,10 @@ expect('the document toggles hidden and solo through setTrackFlag', (() => {
   layerDoc.setTrackFlag('titles', 'solo', false);
   return hidden.ok && solo.ok && model.hidden && model.solo;
 })());
+expect('the document refuses a prototype key in a clip patch', (() => {
+  const result = layerDoc.updateClip('hero', JSON.parse('{"__proto__":{"polluted":true}}'));
+  return !result.ok && /unsafe object key/.test(result.message) && ({}).polluted === undefined;
+})());
 expect('the document accepts an overlay and text treatment', layerDoc.updateClip('hero', {
   overlay: { x: 0.6, y: 0.6, width: 0.34, height: 0.34, borderWidth: 4, borderColor: '#FFFFFF' },
   style: { ...typeClip.style, stroke: { color: '#FFFFFF', width: 0.04 } },
@@ -278,6 +282,24 @@ rejects('a gate outside 0 to 1', (p) => {
   const clip = p.tracks.flatMap((track) => track.clips).find((item) => item.type === 'audio');
   clip.denoise = { amount: 0.5, highpass: 80, gate: 2 };
 }, 'between 0 and 1');
+
+const library = { byId: new Map(assets.map((asset) => [asset.id, asset])) };
+const moveDoc = createDocument({ catalog, library });
+const moveProject = clone();
+const secondTitles = JSON.parse(JSON.stringify(moveProject.tracks.find((track) => track.type === 'text')));
+secondTitles.id = 'titles-2';
+secondTitles.name = 'Titles 2';
+secondTitles.clips = [];
+moveProject.tracks.push(secondTitles);
+moveDoc.load(moveProject, 'move-test');
+const moveResult = moveDoc.moveClipToTrack('hero', 'titles-2', 500);
+expect('a text clip moves to another text track', moveResult.ok
+  && moveDoc.raw.tracks.find((track) => track.id === 'titles-2').clips.some((clip) => clip.id === 'hero')
+  && !moveDoc.raw.tracks.find((track) => track.id === 'titles').clips.some((clip) => clip.id === 'hero'));
+expect('a clip cannot move to a different-type track', !moveDoc.moveClipToTrack('hero', 'sfx', 0).ok);
+expect('one undo returns the clip to its original track', moveDoc.undo()
+  && moveDoc.raw.tracks.find((track) => track.id === 'titles').clips.some((clip) => clip.id === 'hero')
+  && !moveDoc.raw.tracks.find((track) => track.id === 'titles-2').clips.some((clip) => clip.id === 'hero'));
 
 /* -------------------------------------------------------------------------- */
 console.log('\nColour suite');
@@ -480,6 +502,11 @@ const layeredSound = applyOperations(coverProject, [{ op: 'addClip', track: 'sou
 expect('sounds layer freely on one track', layeredSound.ok, JSON.stringify(layeredSound.errors));
 const retoneSound = applyOperations(coverProject, [{ op: 'updateClip', clipId: 'whoosh', patch: { denoise: { amount: 0.6, highpass: 120, gate: 0.5 }, eq: { low: -2, mid: 1, high: 2 } } }], { catalog });
 expect('an overlapped sound can still be retoned', retoneSound.ok, JSON.stringify(retoneSound.errors));
+const protoPatch = applyOperations(coverProject, [{
+  op: 'updateClip', clipId: 'whoosh', patch: JSON.parse('{"__proto__":{"polluted":true}}'),
+}], { catalog });
+expect('a prototype key in a clip patch is refused', !protoPatch.ok && /unsafe object key/.test(protoPatch.errors[0].message), JSON.stringify(protoPatch.errors));
+expect('a refused prototype patch does not pollute Object', ({}).polluted === undefined);
 
 const unknownOp = applyOperations(coverProject, [{ op: 'make-it-pop' }], { catalog });
 expect('an unknown operation names the alternatives', !unknownOp.ok && /unknown operation/.test(unknownOp.errors[0].message) && /addClip/.test(unknownOp.errors[0].message));

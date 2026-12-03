@@ -15,7 +15,10 @@ import { createCaptionsDialog } from './ui/captions-dialog.js';
 import { createExportDialog } from './ui/export-dialog.js';
 import { createInspector } from './ui/inspector.js';
 import { createMediaPanel } from './ui/media-panel.js';
+import { initMobile } from './ui/mobile.js';
 import { createProjectDialog } from './ui/project-dialog.js';
+import { createQuickEdit } from './ui/quick-edit.js';
+import { initTour } from './ui/tour.js';
 import { createShell } from './ui/shell.js';
 import { createTimelineView } from './ui/timeline.js';
 import { createTransport } from './ui/transport.js';
@@ -78,6 +81,9 @@ const state = {
   renderer: null,
   transport: null,
   timeline: null,
+  mobile: null,
+  tour: null,
+  quick: null,
   registry,
   pendingRelink: null,
   audio: new AudioEngine((item) => registry.srcFor(item)),
@@ -190,6 +196,13 @@ function renderTimeline(model) {
       setStatus(result.ok ? 'Clip timing changed' : result.message, result.ok ? 'ok' : 'error');
       if (!result.ok) renderTimeline(state.doc.model);
     },
+    onClipMove: (clipId, trackId, patch) => {
+      const trackName = state.doc.model.tracks.find((track) => track.id === trackId)?.name ?? 'another track';
+      const result = state.doc.moveClipToTrack(clipId, trackId, patch.start);
+      setStatus(result.ok ? `Clip moved to ${trackName}` : result.message, result.ok ? 'ok' : 'error');
+      if (!result.ok) renderTimeline(state.doc.model);
+    },
+    onZoom: (next) => setZoom(next),
     onMute: (trackId) => {
       const result = state.doc.setTrackMuted(trackId);
       setStatus(result.ok ? 'Track mute toggled' : result.message, result.ok ? 'ok' : 'error');
@@ -250,6 +263,8 @@ function renderAll() {
   renderChrome(model);
   updateClock();
   renderInspector();
+  state.quick?.setTime(state.time);
+  state.quick?.sync();
   state.media?.refresh({
     project: state.doc.raw,
     model,
@@ -349,11 +364,31 @@ function deleteSelection() {
   setStatus(result.ok ? 'Clip deleted' : result.message, result.ok ? 'ok' : 'error');
 }
 
+function setMediaTab(next) {
+  els.tabProject.classList.toggle('is-active', next === 'project');
+  els.tabLibrary.classList.toggle('is-active', next === 'library');
+  els.tabProject.setAttribute('aria-selected', String(next === 'project'));
+  els.tabLibrary.setAttribute('aria-selected', String(next === 'library'));
+  state.media?.setTab(next);
+}
+
 function handleTool(tool) {
   if (tool === 'text') {
     addText();
   } else if (tool === 'razor') {
     splitSelection();
+  } else if (tool === 'audio') {
+    setMediaTab('library');
+    state.mobile?.openSheet('media');
+    setStatus('Pick a sound or a music bed to drop at the playhead', 'idle');
+  } else if (tool === 'adjust') {
+    // On a phone the selected clip gets the quick panel, not the full form.
+    if (state.mobile?.isMobile() && state.doc.selection) state.quick?.open('transform');
+    else state.mobile?.openSheet('inspector');
+  } else if (tool === 'effects') {
+    state.mobile?.openSheet('inspector');
+  } else if (tool === 'learn') {
+    state.tour?.openGallery();
   } else {
     setStatus('Selection tool', 'idle');
   }
@@ -372,7 +407,7 @@ function syncZoomControl() {
 }
 
 function setZoom(value) {
-  const next = Math.min(240, Math.max(20, Math.round(value / 10) * 10));
+  const next = Math.min(320, Math.max(20, Math.round(value / 10) * 10));
   state.pxPerSecond = next;
   els.tlZoom.value = String(next);
   els.tlZoomLabel.textContent = `${next} px/s`;
@@ -655,8 +690,10 @@ const actions = {
   split: splitSelection,
   duplicate: duplicateSelection,
   delete: deleteSelection,
-  'toggle-media': () => state.shell?.toggleMedia(),
-  'toggle-inspector': () => state.shell?.toggleInspector(),
+  'toggle-media': () => (state.mobile?.isMobile() ? state.mobile.openSheet('media') : state.shell?.toggleMedia()),
+  'toggle-inspector': () => (state.mobile?.isMobile() ? state.mobile.openSheet('inspector') : state.shell?.toggleInspector()),
+  tutorials: () => state.tour?.openGallery(),
+  tour: () => state.tour?.start(0),
   'toggle-guides': toggleGuides,
   'fit-monitor': fitMonitor,
   'zoom-in': () => setZoom(state.pxPerSecond + 20),
@@ -787,18 +824,53 @@ function bindChrome() {
 
   // Drag the selected layer directly on the monitor. With an overlay it moves
   // the picture-in-picture rectangle; otherwise it moves the layer transform.
+  // A finger must travel a few pixels first so taps stay taps, and a second
+  // finger turns the same gesture into a pinch-to-scale.
+  const clampNum = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
   let canvasDrag = null;
+  let canvasGestureOpen = false;
+  const canvasPointers = new Map();
+
   const canvasPoint = (event) => {
     const rect = els.preview.getBoundingClientRect();
     return {
       x: (event.clientX - rect.left) / Math.max(1, rect.width),
       y: (event.clientY - rect.top) / Math.max(1, rect.height),
       width: rect.width,
-      height: rect.height,
     };
   };
+
+  const canvasTransform = (clip) => ({ x: 0, y: 0, scale: 1, ...(clip.transform ?? {}) });
+
+  const openCanvasGesture = (kind, seed = {}) => {
+    const selection = state.doc?.selection;
+    if (!selection) return false;
+    state.doc.beginGesture();
+    canvasGestureOpen = true;
+    canvasDrag = {
+      kind,
+      id: selection.clip.id,
+      overlay: selection.clip.overlay ? { ...selection.clip.overlay } : null,
+      transform: canvasTransform(selection.clip),
+      ...seed,
+    };
+    els.preview.style.cursor = 'grabbing';
+    return true;
+  };
+
+  const endCanvasDrag = (moved = true) => {
+    canvasPointers.clear();
+    if (canvasGestureOpen) {
+      state.doc.endGesture();
+      if (moved) setStatus('Layer moved', 'ok');
+    }
+    canvasGestureOpen = false;
+    canvasDrag = null;
+    els.preview.style.cursor = '';
+  };
+
   els.preview.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     const selection = state.doc?.selection;
     if (!selection) return;
     if (selection.track.locked) {
@@ -812,25 +884,81 @@ function bindChrome() {
         && point.y >= overlay.y && point.y <= overlay.y + overlay.height;
       if (!inside) return;
     }
-    state.doc.beginGesture();
-    const transform = { x: 0, y: 0, scale: 1, ...(selection.clip.transform ?? {}) };
-    canvasDrag = {
-      id: selection.clip.id,
-      startX: point.x,
-      startY: point.y,
-      transform,
-      overlay: overlay ? { ...overlay } : null,
-      pointerId: event.pointerId,
-    };
+    canvasPointers.set(event.pointerId, point);
     els.preview.setPointerCapture?.(event.pointerId);
-    els.preview.style.cursor = 'grabbing';
-    event.preventDefault();
+
+    if (canvasPointers.size === 2) {
+      const [a, b] = [...canvasPointers.values()];
+      openCanvasGesture('pinch', {
+        baseDistance: Math.max(0.01, Math.hypot(a.x - b.x, a.y - b.y)),
+        midpoint: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      });
+      event.preventDefault();
+      return;
+    }
+    if (canvasPointers.size > 2) return;
+
+    // Not a gesture yet: remember where the pointer landed and wait for travel.
+    canvasDrag = {
+      kind: 'pending',
+      start: point,
+      pointerId: event.pointerId,
+      isTouch: event.pointerType !== 'mouse',
+      overlay: overlay ? { ...overlay } : null,
+      transform: canvasTransform(selection.clip),
+    };
   });
+
   els.preview.addEventListener('pointermove', (event) => {
     if (!canvasDrag) return;
     const point = canvasPoint(event);
-    const dx = point.x - canvasDrag.startX;
-    const dy = point.y - canvasDrag.startY;
+    if (canvasPointers.has(event.pointerId)) canvasPointers.set(event.pointerId, point);
+
+    if (canvasDrag.kind === 'pinch') {
+      if (canvasPointers.size < 2) return;
+      const [a, b] = [...canvasPointers.values()];
+      const distance = Math.max(0.01, Math.hypot(a.x - b.x, a.y - b.y));
+      const pinch = distance / canvasDrag.baseDistance;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const dx = mid.x - canvasDrag.midpoint.x;
+      const dy = mid.y - canvasDrag.midpoint.y;
+      if (canvasDrag.overlay) {
+        const o = canvasDrag.overlay;
+        const width = clampNum((o.width ?? 0.38) * pinch, 0.05, 1);
+        const height = clampNum((o.height ?? 0.38) * pinch, 0.05, 1);
+        state.doc.updateClip(canvasDrag.id, {
+          overlay: {
+            ...o,
+            x: clampNum((o.x ?? 0) + dx, 0, 1 - width),
+            y: clampNum((o.y ?? 0) + dy, 0, 1 - height),
+            width,
+            height,
+          },
+        }, false);
+      } else {
+        state.doc.updateClip(canvasDrag.id, {
+          transform: {
+            ...canvasDrag.transform,
+            scale: clampNum(canvasDrag.transform.scale * pinch, 0.05, 4),
+            x: clampNum(canvasDrag.transform.x + dx, -2, 2),
+            y: clampNum(canvasDrag.transform.y + dy, -2, 2),
+          },
+        }, false);
+      }
+      return;
+    }
+
+    if (canvasDrag.kind === 'pending') {
+      const travelPx = Math.hypot(point.x - canvasDrag.start.x, point.y - canvasDrag.start.y) * point.width;
+      const threshold = canvasDrag.isTouch ? 7 : 3;
+      if (travelPx < threshold) return;
+      const seed = { start: canvasDrag.start, overlay: canvasDrag.overlay, transform: canvasDrag.transform, isTouch: canvasDrag.isTouch };
+      if (!openCanvasGesture('move', seed)) return;
+      if (event.cancelable) event.preventDefault();
+    }
+
+    const dx = point.x - canvasDrag.start.x;
+    const dy = point.y - canvasDrag.start.y;
     if (canvasDrag.overlay) {
       const o = canvasDrag.overlay;
       let width = o.width ?? 0.38;
@@ -857,27 +985,14 @@ function bindChrome() {
       }, false);
     }
   });
-  const endCanvasDrag = () => {
-    if (!canvasDrag) return;
-    canvasDrag = null;
-    els.preview.style.cursor = '';
-    state.doc.endGesture();
-    setStatus('Layer moved', 'ok');
-  };
-  els.preview.addEventListener('pointerup', endCanvasDrag);
-  els.preview.addEventListener('pointercancel', endCanvasDrag);
+
+  els.preview.addEventListener('pointerup', () => endCanvasDrag(true));
+  els.preview.addEventListener('pointercancel', () => endCanvasDrag(false));
 
   els.tlZoom.addEventListener('input', () => setZoom(Number(els.tlZoom.value)));
 
   for (const tab of [els.tabProject, els.tabLibrary]) {
-    tab.addEventListener('click', () => {
-      const next = tab === els.tabLibrary ? 'library' : 'project';
-      els.tabProject.classList.toggle('is-active', next === 'project');
-      els.tabLibrary.classList.toggle('is-active', next === 'library');
-      els.tabProject.setAttribute('aria-selected', String(next === 'project'));
-      els.tabLibrary.setAttribute('aria-selected', String(next === 'library'));
-      state.media?.setTab(next);
-    });
+    tab.addEventListener('click', () => setMediaTab(tab === els.tabLibrary ? 'library' : 'project'));
   }
 
   els.fileInput.addEventListener('change', async () => {
@@ -991,6 +1106,7 @@ async function boot() {
     onTick: (time, playing) => {
       state.time = time;
       state.playing = playing;
+      state.quick?.setTime(time);
       paintFrame(time, playing);
       updateClock();
     },
@@ -1021,6 +1137,25 @@ async function boot() {
       canRedo: state.doc.canRedo,
       hasSelection: Boolean(state.doc.selection),
     }),
+  });
+
+  state.mobile = initMobile({
+    actions,
+    onTool: handleTool,
+    getState: () => ({ canUndo: state.doc.canUndo, canRedo: state.doc.canRedo }),
+  });
+
+  state.tour = initTour({
+    onOpenSheet: (id) => state.mobile?.openSheet(id),
+    onShortcuts: () => state.shell?.openShortcuts(),
+  });
+
+  state.quick = createQuickEdit({
+    getDoc: () => state.doc,
+    getLibrary: () => state.library,
+    onMore: () => state.mobile?.openSheet('inspector'),
+    onStatus: setStatus,
+    isMobile: () => state.mobile?.isMobile() ?? false,
   });
 
   state.media = createMediaPanel({
@@ -1079,6 +1214,15 @@ async function boot() {
   syncZoomControl();
 
   await loadExample('promo');
+
+  // First visit on a desktop gets the five-step tour once the example is on
+  // screen. On a phone the tour lives behind the Learn button and Help →
+  // Tutorials instead, so it never covers the timeline while you edit.
+  const wantsTour = state.tour?.shouldAutoStart() && !state.mobile?.isMobile();
+  if (wantsTour) {
+    window.setTimeout(() => state.tour.start(0), 900);
+  }
+
 }
 
 boot();

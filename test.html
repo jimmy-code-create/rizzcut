@@ -3,7 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Motion — library self-test</title>
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="description" content="Self-test for the The RizzCut editor's text, transition and synthesized sound library." />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>RizzCut: library self-test</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23c9ff5c'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="css/base.css" />
     <style>
@@ -123,7 +126,7 @@
         width: 320px;
         border: 1px solid var(--line);
         border-radius: 6px;
-        background: #000;
+        background: var(--bg);
       }
       .tile-row {
         margin-bottom: 16px;
@@ -156,8 +159,8 @@
   <body>
     <h1>Library self-test</h1>
     <p class="lead">
-      Checks the twenty-four asset files against the catalog, renders every text preset and every
-      transition, and plays each sound effect from synthesis. Nothing here is a substitute for
+      Checks the thirty-two asset files against the catalog, renders every text preset and every
+      transition, and plays each of the sixteen sound effects from synthesis. Nothing here is a substitute for
       watching a real project in <a href="index.html">index.html</a>.
     </p>
 
@@ -180,13 +183,13 @@
       <tbody id="library-list"></tbody>
     </table>
 
-    <h2>Sound effects — synthesized, no files</h2>
+    <h2>Sound effects: synthesized, no files</h2>
     <div id="sounds" class="sounds"></div>
 
-    <h2>Text animations — 30%, 60%, 95% of the window</h2>
+    <h2>Text animations: 30%, 60%, 95% of the window</h2>
     <div id="text-strips"></div>
 
-    <h2>Transitions — mid-point</h2>
+    <h2>Transitions: mid-point</h2>
     <div id="transition-strip" class="strip"></div>
 
     <script type="module" src="js/test-page.js"></script>

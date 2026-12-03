@@ -68,11 +68,11 @@ export function createCaptionsDialog({ onImport }) {
             <button class="btn" type="button" id="captions-pick">${icon('drive')} Choose .srt / .vtt</button>
             <span class="insp-note" id="captions-file">No file chosen</span>
           </div>
-          <input type="file" id="captions-input" accept=".srt,.vtt,text/plain" hidden />
+          <input type="file" id="captions-input" accept=".srt,.vtt,text/plain" aria-label="Import captions file" hidden />
         </div>
         <div class="field">
           <span class="field__label">Or paste the subtitle text</span>
-          <textarea class="inp inp--area" id="captions-text" rows="8" spellcheck="false"
+          <textarea class="inp inp--area" id="captions-text" rows="8" spellcheck="false" aria-label="Captions text"
             placeholder="1&#10;00:00:01,000 --> 00:00:03,000&#10;This is the first line."></textarea>
         </div>
         <p class="insp-note" id="captions-count">0 cues ready</p>

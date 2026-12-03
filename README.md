@@ -1,8 +1,43 @@
-# Motion — a browser video editor that an AI can drive
+# RizzCut — a phone-first browser video editor
 
 A from-scratch, framework-free video editor. One JSON file describes a project; a canvas plays it live; the browser exports it. No build step, no dependencies, no downloaded media.
 
 **Status: phase 5 — a layered editing surface with a pro colour suite and an AI driver.** The timeline format, the 32-asset library, the player/exporter and the editing surface are built. This pass adds layer visibility, lock and solo; picture-in-picture overlays with a border, corners and shadow; drag and Shift-drag resize directly on the monitor; text outline, shadow and plate; a detailed HSV/hex/palette/eyedropper colour picker everywhere a colour is edited; audio import, 16 synthesized SFX, denoise (high-pass plus a real noise gate) and three-band EQ; frame timecode and frame stepping; and a catalogue of 45 GPU effects across blur, colour, distort, generate, key, stylize, transition and simulation groups. Under it sits the colourist's toolkit: a 33³ LUT grade with 17 controls, 21 looks, curves, wheels, HSL bands and scopes. Every feature is also a JSON operation, so an AI drives the editor through an MCP server, a CLI or `window.motionAI` without a special mode. Everything runs offline in the browser; the idea map is in [`docs/ROADMAP.md`](docs/ROADMAP.md) and the AI guide is [`docs/AI.md`](docs/AI.md).
+
+## Run it
+
+No install and no build step — it is static files and ES modules:
+
+```bash
+python3 -m http.server 3000      # then open http://localhost:3000
+```
+
+Or `./run.sh` on macOS/Linux, `run.cmd` on Windows. `node tools/check.mjs` runs the
+static gate (module parse, JSON, asset refs, brand, manifest) and
+`node tools/selftest.mjs` runs the unit checks.
+
+## On a phone
+
+Below 880 px (or on a coarse pointer) the editor switches to the RizzCut phone shell:
+compact top bar, full-bleed monitor, docked timeline, a seven-button tool rail and
+bottom sheets for media, inspector, menu and export. Hold a clip to lift it, swipe
+the timeline to pan and pinch it to zoom. Landscape splits preview and timeline
+side by side. The five-step tour runs on first visit; every guide is also
+in **Help → Tutorials**. Install it from the browser menu — `manifest.json` and the
+icons make it a standalone app.
+
+## Deploy
+
+Upload the static tree (`index.html`, `test.html`, `manifest.json`, `_headers`,
+`css/`, `js/`, `assets/`, `examples/`, `schema/`, `docs/`) to any static host.
+`_headers` carries the CSP, HSTS, X-Frame-Options and Referrer-Policy for hosts that
+read it (Cloudflare Pages, Netlify); the meta CSP in `index.html` is the fallback.
+
+Live preview: https://scratch-5r6m19-preview.freebuff.site
+
+Rollback: every Sites deploy is kept — redeploy the previous build, or revert the
+files and deploy again. There are no secrets, env vars, databases or migrations to
+restore.
 
 ## Structure
 
@@ -41,7 +76,7 @@ A from-scratch, framework-free video editor. One JSON file describes a project; 
 │  │  └─ mediarecorder.js          # canvas + audio capture to a WebM download
 │  ├─ ai/
 │  │  ├─ ops.js                    # the 35 operations: add, cut, look, grade, effects, curves, keyframe, captions
-│  │  └─ bridge.js                 # window.motionAI, attached to the live document
+│  │  └─ bridge.js                 # window.rizzCut (alias window.motionAI), attached to the live document
 │  └─ ui/
 │     ├─ shell.js                  # menus, tool rail, drawers, status bar
 │     ├─ icons.js                  # hand-drawn inline SVG icon set
@@ -101,7 +136,7 @@ python3 -m http.server 3000
 - **Inspector** — with nothing selected it edits project settings; with a clip selected it edits timing, text, colours, box, entrance animation, transition, sound parameters and transform. Colours open a detailed picker with hue/saturation/lightness sliders, hex, a 12-colour palette and the browser eyedropper. Text clips add **Text treatment** — outline, shadow and a rounded background plate — plus five one-click type treatments. Every visual clip adds **Overlay** (PIP, left split, custom rectangle, border, corners, shadow, opacity), **Crop, flip & rotate**, **Colour & filters** (21 looks, 18 sliders), **Tone curves**, **Colour wheels**, **HSL bands**, **Scopes**, **Effect stack** (add, reorder, mix and tune up to 8 of 45 GPU effects), **Motion graphics** (15 keyframe presets), **Mask**, **Background removal** and **Keyframes**. Video adds **Speed & motion**; audio adds **Denoise**, high-pass, gate and three-band EQ.
 - **Keyframes** — pick a property, add a keyframe at the playhead, and every later edit of that property records a new keyframe there instead of changing the whole clip. Keyframes appear as diamonds on the clip.
 - **Captions** — **File → Import captions (SRT/VTT)…** turns a subtitle file into styled text clips on their own Captions track. No speech recognition is involved, and nothing leaves the page.
-- **Timeline** — click a clip to select, drag to move, drag either edge to trim, double-click to jump to its start. **Text** and **Sound** add clips at the playhead; **Split at playhead** cuts the selected clip. Audio clips that overlap are packed into stacked lanes. On phones the clip handles are wider and a bin pick closes the drawer so the edit is visible.
+- **Timeline** — click a clip to select; drag it sideways to retime it, or vertically onto another compatible track (text→text, video/image→video, audio→audio). A lifted clip highlights the destination lane and leaves a ghost at the landing spot; a full track refuses the drop and says so. Drag either edge to trim, double-click to jump to its start, and pinch with two fingers (or ⌘/Ctrl + scroll on a trackpad) to zoom around the point between your fingers. **Text** and **Sound** add clips at the playhead; **Split at playhead** cuts the selected clip. Audio clips that overlap are packed into stacked lanes. On phones the trim grips are slim bars with a wide invisible hit area, and a bin pick closes the drawer so the edit is visible.
 - **Panels** — close the bin or inspector with their header button. On desktop **M** and **I** collapse and restore them, and **V** returns to the selection tool. On phones the same keys open the drawers.
 - **Undo / redo** — every document change, including drags, is one history step.
 - **Export** — choose full, 720p or 480p, a frame rate and a bitrate, then record the canvas and the audio bus for the project duration into a WebM (VP9 + Opus where supported).
@@ -173,7 +208,7 @@ In the browser:
 
 - **index.html** — press Space; the hero pops in at 0.9 s, the typewriter runs at 3 s, the CTA zooms at 6 s, and the riser climbs under it. Scrub anywhere: the picture and the sound restart from that point.
 - **test.html** — catalogue checks over the 32 asset files, a contact sheet of every text preset at 30 / 60 / 95 % of its window, every transition at its midpoint, and a button that synthesizes each of the 16 SFX. The file count in the repo is the proof that no audio sample exists.
-- **index.html → File → Load example — Motion pack** — a 12 s reel that exercises all eight new text/transition assets, the four new sounds, and the generated image path.
+- **index.html → File → Load example — Effect pack** — a 12 s reel that exercises all eight new text/transition assets, the four new sounds, and the generated image path.
 - **index.html → File → Load example — Effects lab** — a 12 s tour where a chroma-keyed subject sits over generated backdrops, a shape mask and two blend modes share the screen, and one clip is cropped, flipped and graded.
 - **index.html → File → Load example — AI showcase** — the 16 s project that `examples/05-ai-ops.json` builds operation by operation: four graded shots, a keyed subject, animated titles, captions and sound.
 - **index.html → File → Load example — Colour suite** — the 12 s reel that `examples/06-grading-ops.json` builds with 35 operations: three graded backdrops, a keyed subject, glow, kaleidoscope, scanlines, curves, wheels, HSL, motion presets and glow on type. It is also the visual regression fixture for the effect and grade pipeline.
